@@ -1,5 +1,5 @@
 import 'server-only';
-import { q, one, pool } from './db';
+import { q, one } from './db';
 import { SITE, sectionName } from './config';
 import { esc, excerpt } from './util';
 import { renderArticle } from './render';
@@ -64,22 +64,24 @@ export async function sendPostEmail(postId: number, opts: { testTo?: string } = 
 }
 
 let running = false;
-/** Background work: publish scheduled posts, then send any pending email/push. Runs every minute and right after publishing. */
+/**
+ * Background work: publish scheduled posts, then send any pending email/push.
+ * Triggered right after publishing, when a page view publishes a due post, and by /api/cron
+ * (a GitHub Actions timer every 10 minutes, plus Vercel's daily cron). Each post is "claimed"
+ * with an atomic UPDATE, so overlapping runs can never send the same newsletter twice.
+ */
 export async function runJobs() {
-  if (running) return; running = true;
-  const c = await pool.connect();
+  if (running) return { skipped: true };
+  running = true;
   try {
-    const { rows } = await c.query(`SELECT pg_try_advisory_lock(777) AS ok`);
-    if (!rows[0].ok) return;
-    try {
-      await promoteDue(true);
-      const emailDue = await q<{ id: number }>(`UPDATE posts SET email_sent_at=now() WHERE status='published' AND send_email AND email_sent_at IS NULL
-        AND source='editor' AND published_at > now() - interval '2 days' RETURNING id`);
-      for (const p of emailDue) await sendPostEmail(p.id).catch(e => console.error('[jobs] email failed', p.id, e));
-      const pushDue = await q<{ id: number; title: string; subtitle: string; slug: string; section: string }>(`UPDATE posts SET push_sent_at=now()
-        WHERE status='published' AND send_push AND push_sent_at IS NULL AND source='editor' AND published_at > now() - interval '2 days'
-        RETURNING id, title, subtitle, slug, section`);
-      for (const p of pushDue) await pushToAll({ title: p.title, body: p.subtitle || sectionName(p.section), url: `/a/${p.slug}` }).catch(e => console.error('[jobs] push failed', e));
-    } finally { await c.query(`SELECT pg_advisory_unlock(777)`); }
-  } finally { c.release(); running = false; }
+    const promoted = await promoteDue(true);
+    const emailDue = await q<{ id: number }>(`UPDATE posts SET email_sent_at=now() WHERE status='published' AND send_email AND email_sent_at IS NULL
+      AND source='editor' AND published_at > now() - interval '2 days' RETURNING id`);
+    for (const p of emailDue) await sendPostEmail(p.id).catch(e => console.error('[jobs] email failed', p.id, e));
+    const pushDue = await q<{ id: number; title: string; subtitle: string; slug: string; section: string }>(`UPDATE posts SET push_sent_at=now()
+      WHERE status='published' AND send_push AND push_sent_at IS NULL AND source='editor' AND published_at > now() - interval '2 days'
+      RETURNING id, title, subtitle, slug, section`);
+    for (const p of pushDue) await pushToAll({ title: p.title, body: p.subtitle || sectionName(p.section), url: `/a/${p.slug}` }).catch(e => console.error('[jobs] push failed', e));
+    return { promoted: promoted.length, emailed: emailDue.length, pushed: pushDue.length };
+  } finally { running = false; }
 }

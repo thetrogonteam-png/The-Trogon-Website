@@ -23,13 +23,29 @@ export function SubstackImport({ sections }: { sections: { slug: string; name: s
     if (!r.ok) return setErr(j.error);
     setPv(j); setRows(j.posts.map((p: P) => ({ ...p, include: true })));
   };
+  const call = async (body: object) => {
+    const r = await fetch('/api/admin/import-substack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: pv!.token, ...body }) });
+    const j = await r.json().catch(() => ({ error: `Server error (${r.status})` }));
+    if (!r.ok) throw new Error(j.error);
+    return j;
+  };
   const run = async () => {
-    setBusy(media ? 'Importing and downloading images and PDFs. This can take a minute or two…' : 'Importing…'); setErr(null);
-    const r = await fetch('/api/admin/import-substack', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: pv!.token, posts: rows.map(r => ({ id: r.id, section: r.section, include: r.include })), subscribers: subs, media }) });
-    const j = await r.json(); setBusy(null);
-    if (!r.ok) return setErr(j.error);
-    setRes(j); setPv(null);
+    setErr(null);
+    const todo = rows.filter(r => r.include);
+    const out: Result = { imported: 0, updated: 0, subsAdded: 0, mediaDownloaded: 0, warnings: [] };
+    try {
+      for (let i = 0; i < todo.length; i++) {
+        setBusy(`Importing post ${i + 1} of ${todo.length}: ${todo[i].title}${media ? ' (copying images and PDFs)' : ''}…`);
+        const j = await call({ action: 'post', id: todo[i].id, section: todo[i].section, media });
+        if (j.updated) out.updated++; else out.imported++;
+        out.mediaDownloaded += j.media; out.warnings.push(...j.warnings);
+      }
+      if (subs) { setBusy('Adding subscribers…'); out.subsAdded = (await call({ action: 'subscribers' })).added; }
+      await call({ action: 'finish' });
+      setRes(out); setPv(null);
+    } catch (e: any) {
+      setErr(`${e.message}. Posts imported so far are saved; you can run the import again to continue.`);
+    } finally { setBusy(null); }
   };
 
   if (res) return (

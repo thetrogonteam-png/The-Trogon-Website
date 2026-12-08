@@ -1,5 +1,4 @@
 import 'server-only';
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import JSZip from 'jszip';
@@ -7,13 +6,13 @@ import { parse } from 'csv-parse/sync';
 import { q, one } from './db';
 import { cleanHtml } from './render';
 import { slugify } from './util';
-import { UPLOAD_DIR, saveImage, saveFile } from './uploads';
+import { saveImage, saveFile } from './uploads';
+import { isOwnMedia } from './storage';
 import { invalidateFree } from './posts';
 
 type CsvPost = { post_id: string; post_date: string; is_published: string; type: string; title: string; subtitle: string };
 export type PreviewPost = { id: string; title: string; subtitle: string; date: string; section: string; images: number; pages: number; files: number; words: number; exists: boolean };
 
-const IMPORT_DIR = path.join(UPLOAD_DIR, '_imports');
 const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
 export function guessSection(title: string) {
@@ -88,9 +87,8 @@ export function convertSubstackHtml(raw: string, title: string) {
 
 export async function previewSubstack(buf: Buffer) {
   const { posts, emails, html } = await readZip(buf);
-  await fs.mkdir(IMPORT_DIR, { recursive: true });
   const token = crypto.randomBytes(12).toString('hex');
-  await fs.writeFile(path.join(IMPORT_DIR, `${token}.zip`), buf);
+  await q(`INSERT INTO import_uploads (token, data) VALUES ($1,$2)`, [token, buf]);
   const existing = new Set((await q<{ source_id: string }>(`SELECT source_id FROM posts WHERE source='substack'`)).map(r => r.source_id));
   const out: PreviewPost[] = [];
   for (const p of posts) {
@@ -124,45 +122,51 @@ async function fetchMedia(url: string, cache: Map<string, string>, log: string[]
   }
 }
 
-export async function runSubstackImport(opts: { token: string; posts: { id: string; section: string; include: boolean }[]; subscribers: boolean; media: boolean }) {
-  if (!/^[a-f0-9]{24}$/.test(opts.token)) throw new Error('Bad import token');
-  const file = path.join(IMPORT_DIR, `${opts.token}.zip`);
-  const buf = await fs.readFile(file).catch(() => { throw new Error('This upload expired. Upload the zip again.'); });
-  const { posts, emails, html } = await readZip(buf);
-  const choice = new Map(opts.posts.map(p => [p.id, p]));
-  const log: string[] = []; const cache = new Map<string, string>();
-  let imported = 0, updated = 0;
-  for (const p of posts) {
-    const c = choice.get(p.post_id); if (!c?.include) continue;
-    const title = p.title.trim();
-    const conv = convertSubstackHtml(await html(p.post_id), title);
-    let body = conv.html;
-    if (opts.media) for (const u of conv.media) { const local = await fetchMedia(decode(u), cache, log); body = body.split(u.replace(/&/g, '&amp;')).join(local).split(u).join(local); }
-    // Fill in sizes for downloaded PDFs
-    body = body.replace(/<div class="file" data-url="(\/media\/[^"]+)" data-name="([^"]*)" data-size="([^"]*)"><\/div>/g, (m, u, n, s) => s ? m : `<div class="file" data-url="${u}" data-name="${n}" data-size="PDF"></div>`);
-    const existing = await one<{ id: number; slug: string }>(`SELECT id, slug FROM posts WHERE source='substack' AND source_id=$1`, [p.post_id]);
-    const date = new Date(p.post_date);
-    if (existing) {
-      await q(`UPDATE posts SET title=$2, subtitle=$3, section=$4, content_html=$5, content_json=NULL, updated_at=now() WHERE id=$1`, [existing.id, title, p.subtitle || '', c.section, body]);
-      updated++;
-    } else {
-      let slug = slugify(title), n = 2; const base = slug;
-      while (await one(`SELECT 1 FROM posts WHERE slug=$1`, [slug])) slug = `${base}-${n++}`;
-      await q(`INSERT INTO posts (slug, title, subtitle, section, content_html, status, published_at, created_at, updated_at, send_email, send_push, email_sent_at, push_sent_at, source, source_id)
-        VALUES ($1,$2,$3,$4,$5,'published',$6,$6,$6,false,false,$6,$6,'substack',$7)`, [slug, title, p.subtitle || '', c.section, body, date, p.post_id]);
-      imported++;
-    }
-  }
-  let subsAdded = 0;
-  if (opts.subscribers) {
-    for (const e of emails) {
-      const email = (e.email || '').trim().toLowerCase(); if (!email.includes('@')) continue;
-      const r = await one(`INSERT INTO users (email, unsubscribe_token, source, email_pref, created_at) VALUES ($1,$2,'substack',$3,COALESCE($4::timestamptz, now()))
-        ON CONFLICT (email) DO NOTHING RETURNING id`, [email, crypto.randomBytes(18).toString('base64url'), e.email_disabled === 'true' ? 'none' : 'all', e.created_at || null]);
-      if (r) subsAdded++;
-    }
-  }
-  await fs.unlink(file).catch(() => {});
-  invalidateFree();
-  return { imported, updated, subsAdded, mediaDownloaded: [...cache.values()].filter(v => v.startsWith('/media/')).length, warnings: log.slice(0, 30) };
+async function loadUpload(token: string) {
+  if (!/^[a-f0-9]{24}$/.test(token)) throw new Error('Bad import token');
+  const row = await one<{ data: Buffer }>(`SELECT data FROM import_uploads WHERE token=$1`, [token]);
+  if (!row) throw new Error('This upload expired. Upload the zip again.');
+  return readZip(row.data);
 }
+
+/** Imports (or re-imports) one post. Called once per post so each request stays short. */
+export async function importOnePost(opts: { token: string; id: string; section: string; media: boolean }) {
+  const { posts, html } = await loadUpload(opts.token);
+  const p = posts.find(x => x.post_id === opts.id);
+  if (!p) throw new Error('Post not found in the export');
+  const log: string[] = []; const cache = new Map<string, string>();
+  const title = p.title.trim();
+  const conv = convertSubstackHtml(await html(p.post_id), title);
+  let body = conv.html;
+  if (opts.media) for (const u of conv.media) { const local = await fetchMedia(decode(u), cache, log); body = body.split(u.replace(/&/g, '&amp;')).join(local).split(u).join(local); }
+  body = body.replace(/<div class="file" data-url="([^"]+)" data-name="([^"]*)" data-size=""><\/div>/g, '<div class="file" data-url="$1" data-name="$2" data-size="PDF"></div>');
+  const section = opts.section || guessSection(title);
+  const existing = await one<{ id: number }>(`SELECT id FROM posts WHERE source='substack' AND source_id=$1`, [p.post_id]);
+  const date = new Date(p.post_date);
+  if (existing) {
+    await q(`UPDATE posts SET title=$2, subtitle=$3, section=$4, content_html=$5, content_json=NULL, updated_at=now() WHERE id=$1`, [existing.id, title, p.subtitle || '', section, body]);
+  } else {
+    let slug = slugify(title), n = 2; const base = slug;
+    while (await one(`SELECT 1 FROM posts WHERE slug=$1`, [slug])) slug = `${base}-${n++}`;
+    await q(`INSERT INTO posts (slug, title, subtitle, section, content_html, status, published_at, created_at, updated_at, send_email, send_push, email_sent_at, push_sent_at, source, source_id)
+      VALUES ($1,$2,$3,$4,$5,'published',$6,$6,$6,false,false,$6,$6,'substack',$7)`, [slug, title, p.subtitle || '', section, body, date, p.post_id]);
+  }
+  invalidateFree();
+  return { updated: !!existing, media: [...cache.values()].filter(isOwnMedia).length, warnings: log };
+}
+
+export async function importSubscribers(token: string) {
+  const { emails } = await loadUpload(token);
+  let added = 0;
+  for (let i = 0; i < emails.length; i += 500) {
+    const chunk = emails.slice(i, i + 500).map(e => ({ email: (e.email || '').trim().toLowerCase(), pref: e.email_disabled === 'true' ? 'none' : 'all', created: e.created_at || null, tok: crypto.randomBytes(18).toString('base64url') })).filter(e => e.email.includes('@'));
+    if (!chunk.length) continue;
+    const r = await q(`INSERT INTO users (email, unsubscribe_token, source, email_pref, created_at)
+      SELECT x.email, x.tok, 'substack', x.pref, COALESCE(x.created::timestamptz, now())
+      FROM jsonb_to_recordset($1::jsonb) AS x(email text, pref text, created text, tok text)
+      ON CONFLICT (email) DO NOTHING RETURNING id`, [JSON.stringify(chunk)]);
+    added += r.length;
+  }
+  return { added };
+}
+export const finishImport = (token: string) => q(`DELETE FROM import_uploads WHERE token=$1`, [token]);

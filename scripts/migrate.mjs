@@ -7,10 +7,11 @@ import pg from 'pg';
 import bcrypt from 'bcryptjs';
 import { DEFAULT_PAGES } from './default-pages.mjs';
 
-const url = process.env.DATABASE_URL;
+// Migrations need a direct (non-pooled) connection; Neon's Vercel integration provides DATABASE_URL_UNPOOLED.
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.POSTGRES_URL_NON_POOLING || process.env.DATABASE_URL;
 if (!url) { console.error('DATABASE_URL is not set.'); process.exit(1); }
 
-const client = new pg.Client({ connectionString: url, ssl: /sslmode=require/.test(url) ? { rejectUnauthorized: false } : undefined });
+const client = new pg.Client({ connectionString: url, ssl: /sslmode=require|neon\.tech/.test(url) ? { rejectUnauthorized: false } : undefined });
 await client.connect();
 try {
   await client.query('SELECT pg_advisory_lock(424242)');

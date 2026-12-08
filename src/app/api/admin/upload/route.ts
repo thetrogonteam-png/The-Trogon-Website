@@ -15,8 +15,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ url: r.url, name: f.name.replace(/\.pdf$/i, ''), size: `${prettyBytes(r.bytes)} · PDF` });
     }
     return NextResponse.json({ error: 'Upload an image (JPG, PNG, WebP, GIF) or a PDF.' }, { status: 415 });
-  } catch (e) {
+  } catch (e: any) {
     console.error('[upload]', e);
-    return NextResponse.json({ error: 'That file could not be processed.' }, { status: 422 });
+    return NextResponse.json({ error: /storage isn’t set up/.test(e?.message) ? e.message : 'That file could not be processed.' }, { status: 422 });
   }
 }

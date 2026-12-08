@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { isOwnMedia } from '@/lib/storage';
 import type { PostTeaser } from '@/lib/posts';
 import { sectionName } from '@/lib/config';
 import { paragraphExcerpt, fmtDate, timeAgo } from '@/lib/util';
@@ -11,7 +12,7 @@ export function Story({ p, size = 'm', image = false, dek = true, kicker = true,
     <article className={size === 'xl' ? 'lead-story' : undefined}>
       {image && p.thumb && (
         <Link href={href} className={`thumb ${image === 'wide' ? 'ratio-wide' : 'ratio-photo'}`} tabIndex={-1} aria-hidden="true">
-          <img src={size !== 'xl' && p.thumb.startsWith('/media/') ? p.thumb.replace(/\.webp$/, '-800.webp') : p.thumb} alt="" loading={size === 'xl' ? 'eager' : 'lazy'} />
+          <img src={size !== 'xl' && isOwnMedia(p.thumb) ? p.thumb.replace(/\.webp$/, '-800.webp') : p.thumb} alt="" loading={size === 'xl' ? 'eager' : 'lazy'} />
         </Link>
       )}
       {kicker && <p className="kicker"><Link href={`/s/${p.section}`}>{sectionName(p.section)}</Link>{locked && <span className="lock" title="Free account required">Subscribers</span>}</p>}

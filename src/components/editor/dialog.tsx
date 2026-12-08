@@ -35,11 +35,28 @@ export function DialogHost() {
   );
 }
 
+/** Shrinks big photos in the browser before upload (keeps uploads fast and under hosting size limits). */
+async function shrink(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const max = 2400, scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 3.5e6) return file;
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob: Blob | null = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.88));
+    return blob ? new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }) : file;
+  } catch { return file; }
+}
+
 /** Uploads a file to the server; returns its URL (and size info for PDFs). */
-export async function upload(file: File): Promise<{ url: string; name?: string; size?: string; width?: number; height?: number }> {
+export async function upload(input: File): Promise<{ url: string; name?: string; size?: string; width?: number; height?: number }> {
+  const file = await shrink(input);
+  if (file.size > 4.4e6) throw new Error(`“${input.name}” is ${(file.size / 1e6).toFixed(1)} MB. Files must be under 4.5 MB. For a big PDF, compress it first (e.g. ilovepdf.com) and try again.`);
   const fd = new FormData(); fd.append('file', file);
   const r = await fetch('/api/admin/upload', { method: 'POST', body: fd });
   const j = await r.json().catch(() => ({}));
+  if (r.status === 413) throw new Error('That file is too large for the server. Files must be under 4.5 MB.');
   if (!r.ok) throw new Error(j.error || 'Upload failed');
   return j;
 }

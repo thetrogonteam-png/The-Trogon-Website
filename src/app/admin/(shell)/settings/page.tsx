@@ -4,6 +4,7 @@ import { emailConfigured } from '@/lib/email';
 import { pushConfigured } from '@/lib/push';
 import { SITE } from '@/lib/config';
 import { CopyBox } from '@/components/admin/CopyBox';
+import { usingBucket } from '@/lib/storage';
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const [s, key, sp] = await Promise.all([getSettings(), briefApiKey(), searchParams]);
@@ -43,6 +44,8 @@ function postBriefToSite(title, text) {
     <div className="panel">
       <h2>Connections</h2>
       <table className="data"><tbody>
+        <tr><td>Image storage</td><td>{status(usingBucket() || !process.env.VERCEL)}</td><td className="help">{usingBucket() ? 'Cloudflare R2.' : process.env.VERCEL ? 'Set the S3_* variables for Cloudflare R2.' : 'Server disk (UPLOAD_DIR).'}</td></tr>
+        <tr><td>Scheduler</td><td>{status(!process.env.VERCEL || !!process.env.CRON_SECRET)}</td><td className="help">{process.env.VERCEL ? 'GitHub Actions calls /api/cron every 10 minutes (needs CRON_SECRET).' : 'Runs inside the server every minute.'}</td></tr>
         <tr><td>Email sending (Resend)</td><td>{status(emailConfigured())}</td><td className="help">Newsletters and sign-in links. Set RESEND_API_KEY and EMAIL_FROM.</td></tr>
         <tr><td>Push notifications</td><td>{status(pushConfigured())}</td><td className="help">Run <code>npm run vapid:keys</code> and set the VAPID values.</td></tr>
         <tr><td>Analytics (Plausible)</td><td>{status(!!process.env.PLAUSIBLE_DOMAIN)}</td><td className="help">Optional. Built-in stats work without it.</td></tr>

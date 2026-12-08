@@ -1,9 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { adminOrNull } from '@/lib/auth';
 import { q, one } from '@/lib/db';
 import { invalidateFree } from '@/lib/posts';
 import { runJobs } from '@/lib/newsletter';
 
+export const maxDuration = 300;
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await adminOrNull())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const id = Number((await params).id);
@@ -22,7 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     row = await one(`UPDATE posts SET status='published', published_at=COALESCE(published_at, now()), scheduled_at=NULL, updated_at=now() WHERE id=$1 RETURNING status, slug`, [id]);
     await q(`INSERT INTO revisions (post_id, title, subtitle, content_json, content_html, reason) SELECT id, title, subtitle, content_json, content_html, 'published' FROM posts WHERE id=$1`, [id]);
     invalidateFree();
-    runJobs().catch(e => console.error('[publish] jobs', e)); // sends email/push in the background
+    after(() => runJobs().catch(e => console.error('[publish] jobs', e))); // sends email/push after responding
   }
   return NextResponse.json(row);
 }

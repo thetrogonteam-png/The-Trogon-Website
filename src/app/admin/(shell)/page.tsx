@@ -5,6 +5,7 @@ import { Bars } from '@/components/admin/Bars';
 import { emailConfigured } from '@/lib/email';
 import { pushConfigured } from '@/lib/push';
 import { briefApiKey } from '@/lib/settings';
+import { storageReady } from '@/lib/storage';
 import { fmtDateTime, timeAgo } from '@/lib/util';
 
 export default async function AdminHome() {
@@ -18,6 +19,8 @@ export default async function AdminHome() {
     !emailConfigured() && 'Email sending isn’t connected yet (RESEND_API_KEY). Newsletters and sign-in links are only written to the server log.',
     !pushConfigured() && 'Push notifications aren’t set up yet (VAPID keys).',
     !briefKey && 'Your brief script can’t post to the site yet. Create a key in Settings.',
+    !storageReady() && 'Image storage isn’t connected (Cloudflare R2 settings). Image and PDF uploads won’t work until it is.',
+    process.env.VERCEL && !process.env.CRON_SECRET && 'Scheduled posts need CRON_SECRET (in Vercel and in your GitHub repo secrets) to publish on time.',
   ].filter(Boolean) as string[];
   return (<>
     <div className="adm-head"><div><h1>Home</h1><p>Last 30 days</p></div><Link className="abtn primary" href="/admin/posts/new" prefetch={false}>New post</Link></div>

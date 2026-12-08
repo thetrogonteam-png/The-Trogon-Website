@@ -5,6 +5,7 @@ import { cleanHtml } from '@/lib/render';
 import { slugify } from '@/lib/util';
 import { sectionBySlug } from '@/lib/config';
 import { invalidateFree } from '@/lib/posts';
+import { isOwnMedia } from '@/lib/storage';
 
 async function uniqueSlug(base: string, id: number) {
   let s = base, n = 2;
@@ -27,7 +28,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   else if (cur.status !== 'published' && title) slug = await uniqueSlug(slugify(title), id);
   const section = sectionBySlug(b.section) ? b.section : 'israel';
   const str = (v: unknown, n = 500) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
-  const img = (v: unknown) => (typeof v === 'string' && /^(\/media\/|https:\/\/)/.test(v) ? v : null);
+  const img = (v: unknown) => (typeof v === 'string' && (isOwnMedia(v) || /^https:\/\//.test(v)) ? v : null);
 
   const row = await one<{ updated_at: string; slug: string }>(`UPDATE posts SET title=$2, subtitle=$3, section=$4, slug=$5, content_json=$6, content_html=$7,
     cover_image=$8, cover_caption=$9, seo_title=$10, seo_description=$11, social_image=$12, send_email=$13, send_push=$14, paid_only=$15, updated_at=now()

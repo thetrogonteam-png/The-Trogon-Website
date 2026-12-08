@@ -1,4 +1,5 @@
 import 'server-only';
+import { after } from 'next/server';
 import { q, one } from './db';
 import { SITE, sectionBySlug } from './config';
 import type { User } from './auth';
@@ -24,8 +25,15 @@ let lastPromote = 0;
 export async function promoteDue(force = false) {
   if (!force && Date.now() - lastPromote < 20_000) return [];
   lastPromote = Date.now();
-  return q<{ id: number }>(`UPDATE posts SET status='published', published_at=scheduled_at, updated_at=now()
+  const rows = await q<{ id: number }>(`UPDATE posts SET status='published', published_at=scheduled_at, updated_at=now()
     WHERE status='scheduled' AND scheduled_at <= now() RETURNING id`);
+  if (rows.length) {
+    invalidateFree();
+    if (!force) {
+      try { after(async () => { const { runJobs } = await import('./newsletter'); await runJobs(); }); } catch { /* not in a request */ }
+    }
+  }
+  return rows;
 }
 
 export async function latest(limit = 30, offset = 0, section?: string) {

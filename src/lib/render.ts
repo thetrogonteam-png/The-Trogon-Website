@@ -1,6 +1,7 @@
 import 'server-only';
 import sanitizeHtml from 'sanitize-html';
 import { esc } from './util';
+import { isOwnMedia } from './storage';
 
 /** Sanitizes editor/imported HTML before it is stored. */
 export function cleanHtml(html: string) {
@@ -79,7 +80,8 @@ export function renderArticle(html: string) {
       .map((t, i) => `<li id="fn-${i + 1}">${linkify(t)} <a href="#fnref-${i + 1}" aria-label="Back to text">↩</a></li>`).join('')}</ol></section>`;
   }
   // Responsive local images
-  out = out.replace(/<img src="(\/media\/[^"]+?)\.webp"/g, (_m, base) => `<img loading="lazy" decoding="async" src="${base}.webp" srcset="${base}-800.webp 800w, ${base}.webp 2000w" sizes="(max-width: 760px) 100vw, 720px"`);
+  out = out.replace(/<img src="([^"]+?)\.webp"/g, (m, base) => isOwnMedia(base) && !base.endsWith('-800')
+    ? `<img loading="lazy" decoding="async" src="${base}.webp" srcset="${base}-800.webp 800w, ${base}.webp 2000w" sizes="(max-width: 760px) 100vw, 720px"` : m);
   out = out.replace(/<img (?!loading)/g, '<img loading="lazy" decoding="async" ');
   return { html: out, hasTweet };
 }

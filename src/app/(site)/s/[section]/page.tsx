@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { isOwnMedia } from '@/lib/storage';
 import { notFound } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { Story } from '@/components/Story';
@@ -44,7 +45,7 @@ export default async function SectionPage({ params, searchParams }: P) {
         <div className="list-row" key={p.id}>
           <div className="date">{fmtDate(p.published_at)}</div>
           <Story p={p} size="m" kicker={false} date={false} locked={locked.has(p.id)} />
-          {p.thumb ? <Link className="thumb" href={`/a/${p.slug}`} tabIndex={-1} aria-hidden="true"><img src={p.thumb.startsWith('/media/') ? p.thumb.replace(/\.webp$/, '-800.webp') : p.thumb} alt="" loading="lazy" /></Link> : <span />}
+          {p.thumb ? <Link className="thumb" href={`/a/${p.slug}`} tabIndex={-1} aria-hidden="true"><img src={isOwnMedia(p.thumb) ? p.thumb.replace(/\.webp$/, '-800.webp') : p.thumb} alt="" loading="lazy" /></Link> : <span />}
         </div>
       ))}
       <nav className="pager" aria-label="Pages">

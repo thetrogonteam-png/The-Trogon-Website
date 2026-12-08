@@ -6,7 +6,7 @@ The website for **thetrogon.com**: a WSJ-style news site for readers, plus a Sub
 - **The wall:** your **3 newest articles** (not counting Announcements) are open to everyone. Everything older asks for a **free account** (email only). Announcements are always free. Paid plans are built in but switched off.
 - **You** get `/admin`: editor with autosave, version history, scheduling, footnotes, embeds, galleries, PDFs, Google Docs/Word import; one-click email to subscribers; stats; subscriber manager; comment moderation; briefs; pages; Substack import.
 
-Tech: Next.js 15 (React 19), PostgreSQL, Tiptap editor, images on your own server.
+Tech: Next.js 15 (React 19), PostgreSQL, Tiptap editor. Runs free on Vercel + Neon + Cloudflare R2, or on any Node server.
 
 ---
 
@@ -21,38 +21,63 @@ npm run migrate                 # creates tables, your editor account and the de
 npm run dev                     # http://localhost:3000, dashboard at /admin
 ```
 
-## 2. Put it online (Railway)
+## 2. Put it online for free (Vercel + Neon + Cloudflare R2)
 
-1. Push this folder to your GitHub repo (`thetrogonteam-png/The-Trogon-Website`).
-2. On railway.com: **New Project → Deploy from GitHub repo**, pick the repo.
-3. In the project, **+ New → Database → PostgreSQL**. Railway gives the web service a `DATABASE_URL` automatically (if not, add it as a reference variable).
-4. On the web service, **Settings → Volumes → Add volume**, mount path `/data`. This is where uploaded images and PDFs live, so they survive redeploys.
-5. **Variables** on the web service (see `.env.example` for all of them):
-   | Variable | Value |
-   |---|---|
-   | `SITE_URL` | `https://thetrogon.com` |
-   | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | your login (a long password) |
-   | `SESSION_SECRET` | any long random string |
-   | `UPLOAD_DIR` | `/data/uploads` |
-   | `RESEND_API_KEY`, `EMAIL_FROM` | see step 3 below |
-   | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | run `npm run vapid:keys` once and paste the output |
-6. Build command: `npm run build`. Start command: `npm start` (it runs the database migrations first).
-7. **Domain:** Settings → Networking → Custom domain → `thetrogon.com` (and `www.thetrogon.com`). Add the DNS records Railway shows at your domain registrar.
-   *Your Substack currently lives at `news.thetrogon.com`. That's a separate subdomain, so it keeps working until you remove it.*
+| Piece | Service | Free plan |
+|---|---|---|
+| Website | **Vercel** (Hobby) | Free for non-commercial sites. Deploys automatically from GitHub. |
+| Database | **Neon** Postgres | Free, 1 GB, doesn’t expire. |
+| Images & PDFs | **Cloudflare R2** | Free up to 10 GB stored, no bandwidth charges. |
+| Timer for scheduled posts | **GitHub Actions** | Free on public repos. |
+
+> Vercel’s free plan is for non-commercial use. A free newsletter with no ads or payments fits. If you add paid plans or ads, move to Vercel Pro or Railway; the code works on both unchanged.
+
+### Step 1: Cloudflare R2 (image storage), about 5 minutes
+1. Sign up at **dash.cloudflare.com** → **R2 Object Storage** → **Create bucket**, name it `trogon-media`.
+2. Open the bucket → **Settings → Public access → R2.dev subdomain → Allow**. Copy the `https://pub-….r2.dev` address. This is `S3_PUBLIC_URL`.
+   *(Later, you can connect `media.thetrogon.com` here instead and use that.)*
+3. Back on the R2 page → **Manage R2 API Tokens → Create API token**, permission **Object Read & Write**, limited to this bucket.
+   Copy the **Access Key ID** (`S3_ACCESS_KEY_ID`), **Secret Access Key** (`S3_SECRET_ACCESS_KEY`) and the **endpoint** `https://<account-id>.r2.cloudflarestorage.com` (`S3_ENDPOINT`).
+
+### Step 2: Vercel + Neon, about 10 minutes
+1. Sign up at **vercel.com** with your GitHub account → **Add New → Project** → import `The-Trogon-Website` → don’t deploy yet (or let the first deploy fail; that’s fine).
+2. In the project → **Storage → Create Database → Neon** (free). Vercel adds `DATABASE_URL` and `DATABASE_URL_UNPOOLED` for you.
+3. **Settings → Environment Variables**, add:
+   `SITE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `CRON_SECRET`, the five `S3_*` values from step 1, and `S3_REGION=auto`.
+   (Email and push variables can wait; see sections 3 and below.)
+4. **Deployments → Redeploy**. The build creates the database tables and your editor account. Open `https://<project>.vercel.app/admin` and sign in.
+5. **Domain:** Settings → Domains → add `thetrogon.com` and `www.thetrogon.com`, then add the DNS records Vercel shows at your domain registrar. Change `SITE_URL` if you test on the `.vercel.app` address first.
+   *Your Substack lives at `news.thetrogon.com`, a separate subdomain, so it keeps working until you remove it.*
+
+### Step 3: The timer for scheduled posts and newsletters
+On GitHub: repo **Settings → Secrets and variables → Actions → New repository secret**, add
+`SITE_URL` (e.g. `https://thetrogon.com`) and `CRON_SECRET` (same value as in Vercel).
+The workflow in `.github/workflows/cron.yml` then runs every 10 minutes. You can also start it by hand from the **Actions** tab.
+
+Publishing with **Publish now** emails and notifies immediately; the timer is only needed for **scheduled** posts. A scheduled post also goes live the moment anyone visits the site after its time.
+
+### Limits to know on the free setup
+- Uploads must be **under 4.5 MB**. Photos are shrunk automatically in your browser; big PDFs need compressing first.
+- Neon pauses the database after a few minutes with no visitors; the next page load takes about half a second longer.
+
+### Alternative: a regular server (Railway or any VPS)
+`npm run build`, then `npm start` (it runs the database setup first). Mount a disk and set `UPLOAD_DIR` instead of the `S3_*` variables. Scheduled jobs run inside the server, so the GitHub timer isn’t needed.
 
 ## 3. Email (newsletters + sign-in links)
 
 1. Create a free account at **resend.com** and add the domain `thetrogon.com`. Add the DNS records it gives you (this stops your newsletter landing in spam).
-2. Create an API key → set `RESEND_API_KEY`. Set `EMAIL_FROM="The Trogon <news@thetrogon.com>"`.
+2. Create an API key → set `RESEND_API_KEY` in Vercel. Set `EMAIL_FROM="The Trogon <news@thetrogon.com>"`. Redeploy.
 3. In the dashboard, open any post → Continue → **Send me a test email**.
 
 Until this is set up, emails are only printed in the server log; nothing is sent.
-Check Resend's current pricing: its free tier has a daily sending cap that one newsletter to ~1,250 subscribers will exceed, so plan on their entry paid tier.
+Check Resend’s current pricing: its free tier has a daily sending cap that one newsletter to ~1,250 subscribers will exceed, so plan on its entry paid tier (or another provider) before your first real send.
+
+**Push notifications:** run `npm run vapid:keys` once (or ask me to generate keys), add the three `VAPID_*` values in Vercel, redeploy.
 
 ## 4. Bring in your Substack archive
 
 Dashboard → **Import** → upload the Substack export zip → check sections → **Import**.
-Posts keep their dates and are never re-emailed. Images and PDFs are copied to your server. Your 1,256 subscribers are added; those who had turned off Substack emails stay unsubscribed. Importing again updates posts instead of duplicating them.
+Posts keep their dates and are never re-emailed. Images and PDFs are copied into your R2 storage. Your 1,256 subscribers are added; those who had turned off Substack emails stay unsubscribed. Importing again updates posts instead of duplicating them.
 
 Imported posts that were page images stay page images; open any of them in the editor to retype or replace them, add a subheadline, or set a lead image.
 
@@ -82,7 +107,8 @@ API: `POST /api/briefs`, header `Authorization: Bearer <key>`, JSON `{"title": "
 ```
 migrations/            database schema (runs automatically)
 scripts/               migrate, default pages, VAPID key generator
-src/lib/               database, auth, wall rules (posts.ts), rendering, email, push, import
+src/lib/               database, auth, wall rules (posts.ts), rendering, email, push, storage, import
+.github/workflows/     the 10-minute timer for scheduled posts
 src/app/(site)/        reader pages
 src/app/admin/         dashboard
 src/components/editor/ the editor
