@@ -33,202 +33,208 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-/* ---------- city palettes (day / night) ---------- */
+/* ---------- paper cut-out palettes (day / night) ---------- */
+// Flat paper colors. Every shape is a "sheet" with a soft drop shadow, like a layered paper diorama.
 const PAL = {
-  jerusalem: { skyTop: ['#7cc4ef', '#0f1638'], skyBot: ['#ffe3b0', '#3c2f5c'], far: ['#c9b48a', '#4a4366'], mid: ['#e6d3a8', '#6b6080'], hill: ['#a9b37a', '#2f3a3f'], ground: ['#d8c59a', '#5c5468'] },
-  dubai: { skyTop: ['#3fa9f5', '#070d2b'], skyBot: ['#ffe9c9', '#1f2a5a'], far: ['#8fb3cf', '#1b2547'], mid: ['#6fa8d6', '#24345e'], hill: ['#f1d7a4', '#3a3352'], ground: ['#3b3f45', '#1d1f26'] },
-  tehran: { skyTop: ['#e89a5a', '#1a0d12'], skyBot: ['#f7cf9a', '#4a1f14'], far: ['#8a7466', '#2d1d1e'], mid: ['#9a8a7c', '#3b2c2a'], hill: ['#c9b6a6', '#3a2e30'], ground: ['#6b5f57', '#2a2220'] },
+  jerusalem: { skyTop: ['#9ad6e8', '#1d2550'], skyBot: ['#d4f0f4', '#3d3b6e'], hill: ['#8fbf7a', '#2e4a45'], far: ['#e8c98f', '#5b5478'], farDark: ['#d9b77a', '#4a4466'], accent: ['#3f7fc0', '#2b3c6b'], gold: ['#f2b632', '#c9932a'], tree: ['#4f8a4a', '#20372f'], mid: ['#f7e3b5', '#6e6488'], mid2: ['#e8cf96', '#5a5174'], ground: ['#e9c98a', '#4f4867'], groundEdge: ['#d9b16e', '#3d3756'], cloud: ['#ffffff', '#4a4a7a'] },
+  dubai: { skyTop: ['#7cc8f2', '#0d1640'], skyBot: ['#ffe8c4', '#26306a'], hill: ['#f4d7a1', '#3a3552'], far: ['#b9d4e8', '#2a3a6b'], farDark: ['#9cc0dc', '#22305c'], accent: ['#f6f8fb', '#5c6a92'], gold: ['#ffd166', '#e0b04a'], tree: ['#4f9a5a', '#1d3a2c'], mid: ['#7fb8e0', '#2d4378'], mid2: ['#5a9bd0', '#22356a'], ground: ['#4a4e57', '#1f222b'], groundEdge: ['#f4d7a1', '#3a3352'], cloud: ['#ffffff', '#3d4880'] },
+  tehran: { skyTop: ['#f0a868', '#22121a'], skyBot: ['#fad6a4', '#55261a'], hill: ['#cdb9a6', '#3e3034'], far: ['#a68e7c', '#3a2a2a'], farDark: ['#8f7a6a', '#2e2122'], accent: ['#f2e9da', '#5e4c4a'], gold: ['#e8a33a', '#b07a2a'], tree: ['#6b7a4a', '#2a2a20'], mid: ['#b8a796', '#4a3a36'], mid2: ['#9c8b7c', '#3a2c2a'], ground: ['#7a6b60', '#2c2321'], groundEdge: ['#5e5048', '#1e1716'], cloud: ['#8a7a74', '#3a2a2c'] },
 } as const;
-const col = (c: City, k: keyof typeof PAL.jerusalem, night: number) => mix(PAL[c][k][0], PAL[c][k][1], night);
+type PalKey = keyof typeof PAL.jerusalem;
+const col = (c: City, k: PalKey, night: number) => mix(PAL[c][k][0], PAL[c][k][1], night);
+const SHADOW = 'rgba(45,30,15,.38)';
+function shadow(ctx: CanvasRenderingContext2D, blur = 10, dx = 3, dy = 6, color = SHADOW) { ctx.shadowColor = color; ctx.shadowBlur = blur; ctx.shadowOffsetX = dx; ctx.shadowOffsetY = dy; }
+function noShadow(ctx: CanvasRenderingContext2D) { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; }
 
-/* ---------- background layers (pre-rendered, day + night) ---------- */
+/* ---------- background layers (pre-rendered, day + night, shadows baked in) ---------- */
 type Layers = { far: [HTMLCanvasElement, HTMLCanvasElement]; mid: [HTMLCanvasElement, HTMLCanvasElement] };
 function makeCanvas(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
-function drawWindows(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: () => number, night: boolean, dayColor: string, cell = 9) {
-  for (let yy = y + 6; yy < y + h - 4; yy += cell + 3) for (let xx = x + 4; xx < x + w - 6; xx += cell) {
-    if (night) { ctx.fillStyle = r() < 0.45 ? `rgba(255,${200 + Math.floor(r() * 40)},120,${0.75 + r() * 0.25})` : 'rgba(20,24,40,.5)'; }
-    else ctx.fillStyle = dayColor;
-    ctx.fillRect(xx, yy, cell - 4, cell - 3);
+/** Draws one paper sheet: content is drawn flat, then pasted with a drop shadow. */
+function sheet(target: CanvasRenderingContext2D, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, blur = 12, dy = 6) {
+  const tmp = makeCanvas(w, h), t = tmp.getContext('2d')!; draw(t);
+  target.save(); shadow(target, blur, 3, dy); target.drawImage(tmp, 0, 0); target.restore();
+}
+function paperWindows(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: () => number, night: boolean, dayColor: string, cell = 10) {
+  for (let yy = y + 8; yy < y + h - 6; yy += cell + 4) for (let xx = x + 6; xx < x + w - 8; xx += cell) {
+    ctx.fillStyle = night ? (r() < 0.5 ? '#ffd77a' : '#2b2a48') : dayColor;
+    ctx.fillRect(xx, yy, cell - 4, cell - 2);
   }
 }
 
 function buildLayers(city: City): Layers {
   const LW = W * 2;
   const make = (night: boolean): [HTMLCanvasElement, HTMLCanvasElement] => {
-    const n = night ? 1 : 0;
+    const n = night ? 1 : 0, c = (k: PalKey) => col(city, k, n);
     const far = makeCanvas(LW, H), mid = makeCanvas(LW, H);
     const f = far.getContext('2d')!, m = mid.getContext('2d')!;
     const r = rng(city.length * 977 + (night ? 3 : 1));
-    /* far: hills/mountains + landmarks */
-    f.fillStyle = col(city, 'hill', n);
-    f.beginPath(); f.moveTo(0, GROUND);
-    if (city === 'tehran') { // Alborz mountains
-      for (let x = 0; x <= LW; x += 60) f.lineTo(x, 330 + Math.sin(x * 0.011) * 40 + Math.cos(x * 0.023) * 30);
-      f.lineTo(LW, GROUND); f.fill();
-      f.fillStyle = night ? 'rgba(220,220,240,.35)' : 'rgba(255,255,255,.85)';
-      for (let x = 0; x <= LW; x += 60) { const y = 330 + Math.sin(x * 0.011) * 40 + Math.cos(x * 0.023) * 30; if (y < 330) { f.beginPath(); f.moveTo(x - 22, y + 18); f.lineTo(x, y); f.lineTo(x + 22, y + 18); f.fill(); } }
-    } else {
-      for (let x = 0; x <= LW; x += 40) f.lineTo(x, (city === 'dubai' ? 560 : 470) + Math.sin(x * 0.008) * 18 + Math.sin(x * 0.03) * 6);
-      f.lineTo(LW, GROUND); f.fill();
-    }
-    if (city === 'dubai') { // the Gulf
-      const sea = f.createLinearGradient(0, 560, 0, GROUND); sea.addColorStop(0, night ? '#13204a' : '#49b6d9'); sea.addColorStop(1, night ? '#0a1230' : '#1b7fae');
-      f.fillStyle = sea; f.fillRect(0, 575, LW, GROUND - 575);
-    }
-    const farCol = col(city, 'far', n);
-    // generic far skyline
-    for (let x = 0; x < LW; x += 26 + r() * 30) {
-      const bw = 22 + r() * 34, bh = (city === 'dubai' ? 90 : 50) + r() * (city === 'dubai' ? 170 : 90);
-      f.fillStyle = farCol; f.fillRect(x, GROUND - 40 - bh, bw, bh + 40);
-      if (night) drawWindows(f, x, GROUND - 40 - bh, bw, bh, r, true, '', 8);
-    }
+    // hills / mountains
+    sheet(f, LW, H, x => {
+      x.fillStyle = c('hill'); x.beginPath(); x.moveTo(0, GROUND);
+      if (city === 'tehran') {
+        const ys: number[] = [];
+        for (let px = 0; px <= LW; px += 60) { const y = 330 + Math.sin(px * 0.011) * 40 + Math.cos(px * 0.023) * 30; ys.push(y); x.lineTo(px, y); }
+        x.lineTo(LW, GROUND); x.fill();
+        x.fillStyle = night ? '#cfd0e0' : '#ffffff'; // snow caps
+        ys.forEach((y, i) => { if (y < 330) { const px = i * 60; x.beginPath(); x.moveTo(px - 20, y + 16); x.lineTo(px, y); x.lineTo(px + 20, y + 16); x.lineTo(px + 8, y + 12); x.lineTo(px, y + 18); x.lineTo(px - 8, y + 12); x.fill(); } });
+      } else {
+        for (let px = 0; px <= LW; px += 40) x.lineTo(px, (city === 'dubai' ? 560 : 470) + Math.sin(px * 0.008) * 18 + Math.sin(px * 0.03) * 6);
+        x.lineTo(LW, GROUND); x.fill();
+      }
+    }, 14, 5);
+    if (city === 'dubai') sheet(f, LW, H, x => { x.fillStyle = night ? '#1a2a5e' : '#5cc0e0'; x.fillRect(0, 575, LW, GROUND - 575); x.fillStyle = night ? '#24387a' : '#8fd6ec'; for (let px = 0; px < LW; px += 70) x.fillRect(px + 10, 590 + (px % 3) * 12, 34, 3); }, 6, 2);
+    // far skyline
+    sheet(f, LW, H, x => {
+      for (let px = 0; px < LW; px += 26 + r() * 30) {
+        const bw = 22 + r() * 34, bh = (city === 'dubai' ? 90 : 50) + r() * (city === 'dubai' ? 170 : 90);
+        x.fillStyle = r() < 0.5 ? c('far') : c('farDark'); x.fillRect(px, GROUND - 40 - bh, bw, bh + 40);
+        if (night) paperWindows(x, px, GROUND - 40 - bh, bw, bh, r, true, '', 9);
+      }
+    }, 10, 4);
     // landmarks (twice, for seamless tiling)
-    for (const ox of [0, W]) {
-      if (city === 'jerusalem') {
-        // Old City wall
-        f.fillStyle = mix('#d9c49a', '#5b5370', n); f.fillRect(ox, 548, W, 60);
-        for (let x = ox; x < ox + W; x += 16) f.fillRect(x, 540, 9, 10);
-        // Dome of the Rock
-        const dx = ox + 150; f.fillStyle = mix('#3c7fc1', '#2b3c6b', n); f.fillRect(dx - 52, 488, 104, 62);
-        f.fillStyle = mix('#ffffff', '#8890b0', n); for (let i = 0; i < 6; i++) f.fillRect(dx - 46 + i * 16, 500, 9, 20);
-        f.fillStyle = mix('#3c7fc1', '#2b3c6b', n); f.fillRect(dx - 30, 462, 60, 28);
-        const gold = f.createRadialGradient(dx - 10, 430, 4, dx, 452, 38); gold.addColorStop(0, night ? '#ffe6a0' : '#fff2b8'); gold.addColorStop(1, night ? '#b8862a' : '#e0a21c');
-        f.fillStyle = gold; f.beginPath(); f.arc(dx, 464, 34, Math.PI, 0); f.fill();
-        f.fillStyle = mix('#c9a24a', '#8a6a2a', n); f.fillRect(dx - 1.5, 420, 3, 12);
-        // Tower of David
-        const tx = ox + 360; f.fillStyle = mix('#e2cfa5', '#655c78', n); f.fillRect(tx - 14, 430, 28, 120); f.fillRect(tx - 22, 470, 44, 80);
-        f.beginPath(); f.arc(tx, 430, 14, Math.PI, 0); f.fill(); f.fillRect(tx - 1, 404, 2, 14);
-        f.fillStyle = night ? '#ffd27a' : 'rgba(80,60,30,.55)'; for (let i = 0; i < 4; i++) f.fillRect(tx - 3, 444 + i * 22, 6, 10);
-        // cypress trees
-        f.fillStyle = mix('#3f6b3a', '#1c2b25', n); for (let i = 0; i < 6; i++) { const cx = ox + 40 + i * 80 + r() * 20; f.beginPath(); f.ellipse(cx, 560, 7, 26, 0, 0, Math.PI * 2); f.fill(); }
-      } else if (city === 'dubai') {
-        // Burj Khalifa
-        const bx = ox + 150; f.fillStyle = mix('#b9d3e6', '#3a4f7e', n);
-        const steps = [[46, 600], [38, 520], [30, 430], [22, 330], [14, 240], [8, 170]];
-        for (const [w2, y] of steps) f.fillRect(bx - w2 / 2, y, w2, GROUND - y);
-        f.fillRect(bx - 2, 90, 4, 90);
-        if (night) { f.fillStyle = 'rgba(255,240,200,.8)'; for (let y = 180; y < 600; y += 12) f.fillRect(bx - 1, y, 2, 5); f.fillStyle = '#ff4d4d'; f.beginPath(); f.arc(bx, 90, 3, 0, 7); f.fill(); }
-        // Burj Al Arab (sail)
-        const sx = ox + 370; f.fillStyle = mix('#f4f7fb', '#5c6a92', n);
-        f.beginPath(); f.moveTo(sx - 22, 580); f.lineTo(sx - 22, 400); f.quadraticCurveTo(sx + 50, 440, sx + 34, 580); f.closePath(); f.fill();
-        f.strokeStyle = mix('#9fb3c8', '#2a3456', n); f.lineWidth = 3; f.beginPath(); f.moveTo(sx - 22, 400); f.lineTo(sx - 22, 380); f.stroke();
-        // palms
-        f.strokeStyle = mix('#7a5a32', '#2a2230', n); f.fillStyle = mix('#3f8f4a', '#1d3a2c', n); f.lineWidth = 3;
-        for (let i = 0; i < 5; i++) { const px = ox + 30 + i * 95 + r() * 15; f.beginPath(); f.moveTo(px, 580); f.quadraticCurveTo(px + 4, 560, px + 2, 540); f.stroke(); for (let a = 0; a < 5; a++) { f.beginPath(); f.ellipse(px + 2 + Math.cos(a * 1.25) * 10, 540 + Math.sin(a * 1.25) * 4, 12, 3.5, a * 1.25, 0, 7); f.fill(); } }
-      } else {
-        // Milad Tower
-        const mx = ox + 140; f.fillStyle = mix('#b7b0a8', '#4a3a38', n);
-        f.fillRect(mx - 5, 300, 10, GROUND - 300); f.beginPath(); f.moveTo(mx - 26, GROUND); f.lineTo(mx - 5, 520); f.lineTo(mx + 5, 520); f.lineTo(mx + 26, GROUND); f.fill();
-        f.beginPath(); f.ellipse(mx, 300, 34, 22, 0, 0, Math.PI * 2); f.fill(); f.fillRect(mx - 2, 200, 4, 82);
-        if (night) { f.fillStyle = 'rgba(255,190,120,.85)'; f.fillRect(mx - 30, 298, 60, 4); }
-        // Azadi Tower
-        const ax = ox + 360; f.fillStyle = mix('#efe6d6', '#5a4a48', n);
-        f.beginPath(); f.moveTo(ax - 60, GROUND - 30); f.quadraticCurveTo(ax - 28, 520, ax - 14, 460); f.lineTo(ax + 14, 460); f.quadraticCurveTo(ax + 28, 520, ax + 60, GROUND - 30); f.lineTo(ax + 34, GROUND - 30); f.quadraticCurveTo(ax, 540, ax - 34, GROUND - 30); f.closePath(); f.fill();
-        f.fillRect(ax - 18, 450, 36, 12);
-        // static smoke columns from earlier strikes
-        for (let i = 0; i < 3; i++) { const sx = ox + 60 + i * 150 + r() * 40; const g = f.createLinearGradient(0, 300, 0, 560); g.addColorStop(0, 'rgba(40,30,30,0)'); g.addColorStop(1, night ? 'rgba(30,20,20,.65)' : 'rgba(60,50,50,.5)'); f.fillStyle = g; f.beginPath(); f.moveTo(sx - 10, 560); f.quadraticCurveTo(sx - 30, 420, sx + 20, 300); f.quadraticCurveTo(sx + 30, 430, sx + 14, 560); f.fill(); }
+    sheet(f, LW, H, x => {
+      for (const ox of [0, W]) {
+        if (city === 'jerusalem') {
+          x.fillStyle = c('far'); x.fillRect(ox, 548, W, 60); for (let px = ox; px < ox + W; px += 16) x.fillRect(px, 540, 9, 10); // Old City wall
+          const dx = ox + 150; x.fillStyle = c('accent'); x.fillRect(dx - 52, 488, 104, 62); x.fillRect(dx - 30, 462, 60, 28); // Dome of the Rock
+          x.fillStyle = night ? '#9aa3c8' : '#ffffff'; for (let i = 0; i < 6; i++) x.fillRect(dx - 46 + i * 16, 500, 9, 20);
+          x.fillStyle = c('gold'); x.beginPath(); x.arc(dx, 464, 34, Math.PI, 0); x.fill(); x.fillRect(dx - 1.5, 420, 3, 12);
+          const tx = ox + 360; x.fillStyle = c('mid'); x.fillRect(tx - 14, 430, 28, 120); x.fillRect(tx - 22, 470, 44, 80); x.beginPath(); x.arc(tx, 430, 14, Math.PI, 0); x.fill(); x.fillRect(tx - 1, 404, 2, 14); // Tower of David
+          x.fillStyle = night ? '#ffd77a' : c('farDark'); for (let i = 0; i < 4; i++) x.fillRect(tx - 3, 444 + i * 22, 6, 10);
+          x.fillStyle = c('tree'); for (let i = 0; i < 6; i++) { const cx = ox + 40 + i * 80 + r() * 20; x.beginPath(); x.ellipse(cx, 560, 7, 26, 0, 0, Math.PI * 2); x.fill(); }
+        } else if (city === 'dubai') {
+          const bx = ox + 150; x.fillStyle = c('far'); // Burj Khalifa
+          for (const [w2, y] of [[46, 600], [38, 520], [30, 430], [22, 330], [14, 240], [8, 170]]) x.fillRect(bx - w2 / 2, y, w2, GROUND - y);
+          x.fillRect(bx - 2, 90, 4, 90);
+          if (night) { x.fillStyle = '#ffe9a8'; for (let y = 180; y < 600; y += 14) x.fillRect(bx - 1.5, y, 3, 6); x.fillStyle = '#ff5a5a'; x.beginPath(); x.arc(bx, 90, 3.5, 0, Math.PI * 2); x.fill(); }
+          const sx = ox + 370; x.fillStyle = c('accent'); x.beginPath(); x.moveTo(sx - 22, 580); x.lineTo(sx - 22, 400); x.quadraticCurveTo(sx + 50, 440, sx + 34, 580); x.closePath(); x.fill(); x.fillRect(sx - 24, 380, 4, 24); // Burj Al Arab
+          for (let i = 0; i < 5; i++) { const px = ox + 30 + i * 95 + r() * 15; x.fillStyle = night ? '#3a2e40' : '#9a7448'; x.fillRect(px - 2, 540, 4, 40); x.fillStyle = c('tree'); for (let a = 0; a < 6; a++) { x.beginPath(); x.ellipse(px + Math.cos(a * 1.05) * 11, 540 + Math.sin(a * 1.05) * 4, 13, 4, a * 1.05, 0, Math.PI * 2); x.fill(); } }
+        } else {
+          const mx = ox + 140; x.fillStyle = c('far'); // Milad Tower
+          x.fillRect(mx - 5, 300, 10, GROUND - 300); x.beginPath(); x.moveTo(mx - 26, GROUND); x.lineTo(mx - 5, 520); x.lineTo(mx + 5, 520); x.lineTo(mx + 26, GROUND); x.fill();
+          x.beginPath(); x.ellipse(mx, 300, 34, 22, 0, 0, Math.PI * 2); x.fill(); x.fillRect(mx - 2, 200, 4, 82);
+          if (night) { x.fillStyle = '#ffb978'; x.fillRect(mx - 30, 297, 60, 5); }
+          const ax = ox + 360; x.fillStyle = c('accent'); // Azadi Tower
+          x.beginPath(); x.moveTo(ax - 60, GROUND - 30); x.quadraticCurveTo(ax - 28, 520, ax - 14, 460); x.lineTo(ax + 14, 460); x.quadraticCurveTo(ax + 28, 520, ax + 60, GROUND - 30); x.lineTo(ax + 34, GROUND - 30); x.quadraticCurveTo(ax, 540, ax - 34, GROUND - 30); x.closePath(); x.fill(); x.fillRect(ax - 18, 450, 36, 12);
+        }
       }
-    }
-    /* mid layer: generic city blocks */
-    const midCol = col(city, 'mid', n);
-    for (let x = -10; x < LW; x += 40 + r() * 34) {
-      const bw = 36 + r() * 44, bh = 40 + r() * (city === 'dubai' ? 120 : 70);
-      const y = GROUND - bh;
-      if (city === 'dubai') {
-        const g = m.createLinearGradient(x, y, x + bw, y + bh); g.addColorStop(0, night ? '#2b3f73' : '#7fbbe6'); g.addColorStop(1, night ? '#16224a' : '#3f7fb5');
-        m.fillStyle = g; m.fillRect(x, y, bw, bh);
-        drawWindows(m, x, y, bw, bh, r, night, 'rgba(255,255,255,.25)', 10);
-      } else {
-        m.fillStyle = midCol; m.fillRect(x, y, bw, bh);
-        if (city === 'jerusalem') { m.fillStyle = mix('#cdb88d', '#584e6c', n); for (let i = 0; i < bw; i += 12) m.fillRect(x + i, y - 5, 7, 6); if (r() < 0.3) { m.beginPath(); m.arc(x + bw / 2, y, bw / 4, Math.PI, 0); m.fill(); } }
-        drawWindows(m, x, y, bw, bh, r, night, city === 'jerusalem' ? 'rgba(90,70,40,.35)' : 'rgba(40,35,35,.35)', 11);
-        if (city === 'tehran' && r() < 0.35) { m.fillStyle = col(city, 'hill', n); m.beginPath(); m.moveTo(x + bw * 0.3, y); m.lineTo(x + bw * 0.5, y + 14); m.lineTo(x + bw * 0.7, y + 4); m.lineTo(x + bw * 0.8, y); m.fill(); }
+    }, 12, 5);
+    if (city === 'tehran') sheet(f, LW, H, x => { // paper smoke columns from earlier strikes
+      for (const ox of [0, W]) for (let i = 0; i < 3; i++) { const sx = ox + 70 + i * 150; x.fillStyle = night ? '#2c2224' : '#6e625e'; for (let k = 0; k < 7; k++) { x.beginPath(); x.arc(sx + Math.sin(k * 1.7 + i) * 12 + k * 4, 540 - k * 34, 20 + k * 3, 0, Math.PI * 2); x.fill(); } }
+    }, 10, 4);
+    // mid layer: city blocks
+    sheet(m, LW, H, x => {
+      for (let px = -10; px < LW; px += 40 + r() * 34) {
+        const bw = 36 + r() * 44, bh = 40 + r() * (city === 'dubai' ? 120 : 70), y = GROUND - bh;
+        x.fillStyle = r() < 0.5 ? c('mid') : c('mid2'); x.fillRect(px, y, bw, bh);
+        if (city === 'jerusalem') { x.fillStyle = c('mid2'); for (let i = 0; i < bw; i += 12) x.fillRect(px + i, y - 5, 7, 6); if (r() < 0.3) { x.fillStyle = c('mid'); x.beginPath(); x.arc(px + bw / 2, y, bw / 4, Math.PI, 0); x.fill(); } }
+        if (city === 'dubai') { x.fillStyle = night ? '#3b5592' : '#a9d3f0'; x.fillRect(px + bw * 0.12, y, bw * 0.12, bh); }
+        if (city === 'tehran' && r() < 0.35) { x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.moveTo(px + bw * 0.25, y - 1); x.lineTo(px + bw * 0.45, y + 16); x.lineTo(px + bw * 0.6, y + 6); x.lineTo(px + bw * 0.8, y - 1); x.fill(); x.globalCompositeOperation = 'source-over'; }
+        paperWindows(x, px, y, bw, bh, r, night, city === 'dubai' ? '#d8ecf8' : city === 'jerusalem' ? '#d9b97a' : '#7a6a5e', 11);
       }
-    }
+    }, 12, 6);
     return [far, mid];
   };
   const d = make(false), nn = make(true);
   return { far: [d[0], nn[0]], mid: [d[1], nn[1]] };
 }
 
-/* ---------- obstacles ---------- */
+let moon: HTMLCanvasElement | null = null;
+/** A paper crescent, cut once and reused. */
+function moonCanvas() {
+  if (moon) return moon;
+  moon = makeCanvas(64, 64); const x = moon.getContext('2d')!;
+  x.fillStyle = '#f6f0dc'; x.beginPath(); x.arc(30, 30, 28, 0, Math.PI * 2); x.fill();
+  x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(44, 22, 24, 0, Math.PI * 2); x.fill();
+  return moon;
+}
+/** Faint paper fibre texture laid over the whole scene. */
+function makeGrain() {
+  const g = makeCanvas(W, H), x = g.getContext('2d')!, r = rng(42);
+  for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(90,70,50,${r() * 0.07})`; x.fillRect(r() * W, r() * H, 1 + r(), 1 + r()); }
+  for (let i = 0; i < 160; i++) { x.strokeStyle = `rgba(120,100,80,${0.03 + r() * 0.04})`; x.lineWidth = 0.6; x.beginPath(); const sx = r() * W, sy = r() * H; x.moveTo(sx, sy); x.lineTo(sx + (r() - 0.5) * 24, sy + (r() - 0.5) * 24); x.stroke(); }
+  return g;
+}
+
+/* ---------- obstacles (paper towers) ---------- */
+function bodyPath(ctx: CanvasRenderingContext2D, x: number, w: number, y0: number, y1: number, isTop: boolean, jagged: boolean, r: () => number) {
+  ctx.beginPath();
+  if (!jagged) { ctx.rect(x, y0, w, y1 - y0); return; }
+  const edge = isTop ? y1 : y0, dir = isTop ? -1 : 1, far = isTop ? y0 : y1;
+  ctx.moveTo(x, far); ctx.lineTo(x, edge);
+  for (let i = 1; i <= 6; i++) ctx.lineTo(x + (w * i) / 6, edge + dir * (r() * 24));
+  ctx.lineTo(x + w, far); ctx.closePath();
+}
 function drawObstacle(ctx: CanvasRenderingContext2D, city: City, o: Obstacle, gap: number, night: number, t: number) {
   const top = o.gapY - gap / 2, bot = o.gapY + gap / 2;
-  const r = rng(o.seed);
-  const segs: [number, number, boolean][] = [[0, top, true], [bot, GROUND, false]];
-  for (const [y0, y1, isTop] of segs) {
-    const x = o.x, w = o.w, h = y1 - y0;
+  const n = night;
+  for (const [y0, y1, isTop] of [[0, top, true], [bot, GROUND, false]] as [number, number, boolean][]) {
+    const x = o.x, w = o.w, r = rng(o.seed + (isTop ? 1 : 2));
+    const jag = city === 'tehran' && o.damaged;
     ctx.save();
+    const body = city === 'jerusalem' ? mix('#f6e2b4', '#7a6f8e', n) : city === 'dubai' ? mix('#6fb4e4', '#2a3f78', n) : mix('#b4a596', '#4a3c38', n);
+    shadow(ctx); ctx.fillStyle = body; bodyPath(ctx, x, w, y0, y1, isTop, jag, r); ctx.fill(); noShadow(ctx);
+    bodyPath(ctx, x, w, y0, y1, isTop, jag, rng(o.seed + (isTop ? 1 : 2))); ctx.clip();
     if (city === 'jerusalem') {
-      // limestone tower with crenellated end
-      const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, mix('#f1e2bd', '#8a7f9a', night)); g.addColorStop(1, mix('#cdb586', '#5a5070', night));
-      ctx.fillStyle = g; ctx.fillRect(x, y0, w, h);
-      ctx.strokeStyle = mix('#b59f72', '#463e58', night); ctx.lineWidth = 1;
-      for (let y = y0 + 4; y < y1; y += 14) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.stroke(); const off = ((y - y0) / 14) % 2 ? 0 : w / 3; for (let xx = x + off; xx < x + w; xx += w / 1.5) { ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx, y + 14); ctx.stroke(); } }
-      const capY = isTop ? y1 - 16 : y0;
-      ctx.fillStyle = mix('#e8d6ab', '#7a6f8e', night); ctx.fillRect(x - 6, capY, w + 12, 16);
-      for (let i = 0; i < 4; i++) ctx.fillRect(x - 6 + i * ((w + 12) / 3.5), isTop ? y1 : y0 - 9, (w + 12) / 7, 9);
-      if (o.landmark && !isTop) { // Tower of David style dome
-        ctx.fillStyle = mix('#e0cba0', '#6f6585', night); ctx.beginPath(); ctx.arc(x + w / 2, y0 - 9, w / 3, Math.PI, 0); ctx.fill(); ctx.fillRect(x + w / 2 - 1, y0 - 9 - w / 3 - 10, 2, 10);
-      }
-      ctx.fillStyle = night ? 'rgba(255,214,130,.9)' : 'rgba(80,60,30,.55)';
-      for (let y = isTop ? y1 - 50 : y0 + 30; isTop ? y > y0 : y < y1; y += isTop ? -46 : 46) ctx.fillRect(x + w / 2 - 3, y, 6, 14);
+      ctx.fillStyle = mix('#e8cf96', '#665c7e', n); ctx.fillRect(x + w - 14, y0, 14, y1 - y0); // shaded side strip
+      ctx.fillStyle = mix('#e4c991', '#5e5478', n); for (let y = y0 + 22; y < y1; y += 28) ctx.fillRect(x, y, w, 3);
+      ctx.fillStyle = n > 0.5 ? '#ffd77a' : '#8a6a3a'; for (let y = isTop ? y1 - 52 : y0 + 30; isTop ? y > y0 : y < y1; y += isTop ? -46 : 46) ctx.fillRect(x + w / 2 - 4, y, 8, 16);
     } else if (city === 'dubai') {
-      const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, mix('#a8dcf7', '#3a5a9a', night)); g.addColorStop(0.55, mix('#4a98d4', '#1e3168', night)); g.addColorStop(1, mix('#2a6aa6', '#121d44', night));
-      ctx.fillStyle = g;
-      if (o.landmark && !isTop) { // stepped, Burj-style
-        const steps = 4; for (let i = 0; i < steps; i++) { const sw = w * (1 - i * 0.18); ctx.fillRect(x + (w - sw) / 2, y0 + (h * i) / steps, sw, y1 - (y0 + (h * i) / steps)); }
-      } else ctx.fillRect(x, y0, w, h);
-      ctx.fillStyle = night ? 'rgba(255,236,170,.75)' : 'rgba(255,255,255,.28)';
-      for (let y = y0 + 8; y < y1 - 4; y += 12) for (let xx = x + 6; xx < x + w - 6; xx += 10) if (!night || r() < 0.5) ctx.fillRect(xx, y, 5, 6);
-      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.moveTo(x + w * 0.15, y0); ctx.lineTo(x + w * 0.35, y0); ctx.lineTo(x + w * 0.05, y1); ctx.lineTo(x, y1); ctx.fill();
-      ctx.fillStyle = mix('#dbe8f2', '#45507a', night); ctx.fillRect(x - 4, isTop ? y1 - 10 : y0, w + 8, 10);
-      if (isTop) { ctx.fillStyle = mix('#c9d6e2', '#3a4468', night); ctx.beginPath(); ctx.ellipse(x + w / 2, y1, w / 2 + 8, 6, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = mix('#a8d8f4', '#3b5596', n); ctx.fillRect(x + 8, y0, 10, y1 - y0); // glass highlight strip
+      for (let y = y0 + 8; y < y1 - 4; y += 14) for (let xx = x + 24; xx < x + w - 6; xx += 12) { ctx.fillStyle = n > 0.5 ? (r() < 0.55 ? '#ffe9a8' : '#22356a') : '#d8ecf8'; ctx.fillRect(xx, y, 6, 8); }
     } else {
-      // Tehran: concrete blocks, some damaged by blasts
-      ctx.fillStyle = mix('#a89a8c', '#463936', night); ctx.fillRect(x, y0, w, h);
-      ctx.fillStyle = mix('#8d7f72', '#382d2b', night); for (let y = y0 + 10; y < y1; y += 22) ctx.fillRect(x - 3, y, w + 6, 4); // balconies
-      for (let y = y0 + 14; y < y1 - 6; y += 22) for (let xx = x + 7; xx < x + w - 8; xx += 14) {
-        ctx.fillStyle = night ? (r() < 0.25 ? 'rgba(255,170,90,.85)' : 'rgba(15,10,10,.8)') : (r() < 0.15 ? '#2a201e' : 'rgba(40,50,60,.55)'); ctx.fillRect(xx, y, 8, 10);
-      }
-      if (o.damaged) {
-        // jagged broken end + scorch + cracks + fire
-        const edge = isTop ? y1 : y0; const dir = isTop ? -1 : 1;
-        ctx.fillStyle = '#00000000'; ctx.globalCompositeOperation = 'destination-out';
-        ctx.beginPath(); ctx.moveTo(x - 4, edge); for (let i = 0; i <= 6; i++) ctx.lineTo(x + (w * i) / 6, edge + dir * (6 + r() * 26)); ctx.lineTo(x + w + 4, edge); ctx.closePath(); ctx.fill();
-        ctx.globalCompositeOperation = 'source-over';
-        const sc = ctx.createLinearGradient(0, edge, 0, edge + dir * 60); sc.addColorStop(0, 'rgba(20,10,8,.75)'); sc.addColorStop(1, 'rgba(20,10,8,0)'); ctx.fillStyle = sc; ctx.fillRect(x, Math.min(edge, edge + dir * 60), w, 60);
-        ctx.strokeStyle = 'rgba(25,15,12,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); let cx = x + w * (0.3 + r() * 0.4), cy = edge + dir * 20; ctx.moveTo(cx, cy); for (let i = 0; i < 5; i++) { cx += (r() - 0.5) * 16; cy += dir * (12 + r() * 12); ctx.lineTo(cx, cy); } ctx.stroke();
-        ctx.strokeStyle = '#5a4a40'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const rx = x + 8 + r() * (w - 16); ctx.beginPath(); ctx.moveTo(rx, edge + dir * 18); ctx.lineTo(rx + (r() - 0.5) * 10, edge - dir * 6); ctx.stroke(); } // rebar
-        for (let i = 0; i < 3; i++) { // flames
-          const fx = x + 10 + ((i + 0.5) * (w - 20)) / 3, fh = 12 + Math.sin(t * 0.25 + i * 2 + o.seed) * 5 + r() * 4;
-          const fg = ctx.createRadialGradient(fx, edge + dir * 12, 1, fx, edge + dir * 12 - dir * fh, fh); fg.addColorStop(0, 'rgba(255,240,150,.95)'); fg.addColorStop(0.5, 'rgba(255,120,30,.85)'); fg.addColorStop(1, 'rgba(200,40,10,0)');
-          ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(fx, edge + dir * 12 - (dir * fh) / 2, 7, fh, 0, 0, Math.PI * 2); ctx.fill();
-        }
-      } else {
-        ctx.fillStyle = mix('#b8ab9d', '#52433f', night); ctx.fillRect(x - 4, isTop ? y1 - 10 : y0, w + 8, 10);
-        if (o.landmark && !isTop) { ctx.fillStyle = mix('#c2b8ac', '#584845', night); ctx.beginPath(); ctx.ellipse(x + w / 2, y0 - 6, w / 2 + 6, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(x + w / 2 - 1.5, y0 - 34, 3, 26); }
+      ctx.fillStyle = mix('#9c8b7c', '#3a2c2a', n); for (let y = y0 + 12; y < y1; y += 24) ctx.fillRect(x, y, w, 5); // balcony strips
+      for (let y = y0 + 18; y < y1 - 6; y += 24) for (let xx = x + 8; xx < x + w - 8; xx += 15) { ctx.fillStyle = n > 0.5 ? (r() < 0.3 ? '#ffb978' : '#1e1616') : (r() < 0.2 ? '#3a2e2a' : '#6a5c52'); ctx.fillRect(xx, y, 8, 10); }
+      if (jag) { // scorch marks near the broken end
+        const edge = isTop ? y1 : y0; ctx.fillStyle = 'rgba(30,18,14,.55)'; ctx.fillRect(x, isTop ? edge - 46 : edge, w, 46);
       }
     }
     ctx.restore();
+    // cap / crown (separate paper piece with its own shadow)
+    ctx.save(); shadow(ctx, 6, 2, 4);
+    const capY = isTop ? y1 - 14 : y0;
+    if (city === 'jerusalem') {
+      ctx.fillStyle = mix('#fbefd2', '#8a7f9e', n); ctx.fillRect(x - 6, capY, w + 12, 14);
+      for (let i = 0; i < 4; i++) ctx.fillRect(x - 6 + i * ((w + 12) / 3.5), isTop ? y1 : y0 - 9, (w + 12) / 7, 9);
+      if (o.landmark && !isTop) { ctx.beginPath(); ctx.arc(x + w / 2, y0 - 9, w / 3, Math.PI, 0); ctx.fill(); ctx.fillRect(x + w / 2 - 1.5, y0 - 9 - w / 3 - 10, 3, 10); }
+    } else if (city === 'dubai') {
+      ctx.fillStyle = mix('#eef6fb', '#4a5682', n); ctx.fillRect(x - 4, isTop ? y1 - 10 : y0, w + 8, 10);
+      if (isTop) { ctx.beginPath(); ctx.ellipse(x + w / 2, y1, w / 2 + 8, 6, 0, 0, Math.PI * 2); ctx.fill(); }
+      else if (o.landmark) { ctx.fillRect(x + w / 2 - 2, y0 - 30, 4, 30); }
+    } else if (!jag) {
+      ctx.fillStyle = mix('#c8bbad', '#584845', n); ctx.fillRect(x - 4, isTop ? y1 - 10 : y0, w + 8, 10);
+      if (o.landmark && !isTop) { ctx.beginPath(); ctx.ellipse(x + w / 2, y0 - 6, w / 2 + 6, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(x + w / 2 - 1.5, y0 - 34, 3, 26); }
+    }
+    ctx.restore();
+    if (jag) { // paper flames + bent rebar at the broken end
+      const edge = isTop ? y1 : y0, dir = isTop ? -1 : 1, fr = rng(o.seed + 9);
+      ctx.save(); ctx.strokeStyle = n > 0.5 ? '#2a2020' : '#4e4038'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { const rx = x + 10 + fr() * (w - 20); ctx.beginPath(); ctx.moveTo(rx, edge - dir * 4); ctx.lineTo(rx + (fr() - 0.5) * 12, edge + dir * 16); ctx.stroke(); }
+      for (let i = 0; i < 2; i++) {
+        const fx = x + 18 + i * (w - 36), flick = 1 + Math.sin(t * 0.3 + i * 2.1 + o.seed) * 0.15, base = edge + dir * 6;
+        shadow(ctx, 6, 2, 3, 'rgba(120,30,0,.35)');
+        for (const [cc, s] of [['#e8442c', 1], ['#f7892a', 0.7], ['#ffd34d', 0.42]] as [string, number][]) {
+          const hh = 30 * s * flick, ww = 13 * s;
+          ctx.fillStyle = cc; ctx.beginPath(); ctx.moveTo(fx - ww, base); ctx.quadraticCurveTo(fx - ww * 0.6, base - dir * hh * 0.6, fx, base - dir * hh); ctx.quadraticCurveTo(fx + ww * 0.6, base - dir * hh * 0.6, fx + ww, base); ctx.closePath(); ctx.fill();
+          noShadow(ctx);
+        }
+      }
+      ctx.restore();
+    }
   }
 }
 /** Collision box (slightly forgiving at damaged, jagged ends). */
 const solidOf = (o: Obstacle, gap: number) => ({ top: o.gapY - gap / 2 - (o.damaged ? 8 : 0), bot: o.gapY + gap / 2 + (o.damaged ? 8 : 0) });
 
-/* ---------- articles to collect ---------- */
+/* ---------- articles to collect (paper cards) ---------- */
 function drawArticle(ctx: CanvasRenderingContext2D, it: Item, t: number) {
   const bob = Math.sin(t * 0.08 + it.x * 0.05) * 4;
-  const x = it.x, y = it.y + bob;
-  const halo = ctx.createRadialGradient(x, y, 4, x, y, 30); halo.addColorStop(0, 'rgba(255,240,170,.75)'); halo.addColorStop(1, 'rgba(255,240,170,0)');
-  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fill();
-  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.05 + it.x) * 0.12);
-  ctx.fillStyle = '#ffffff'; roundRect(ctx, -14, -18, 28, 36, 3); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = '#0e6462'; ctx.fillRect(-14, -18, 28, 9);
-  ctx.fillStyle = '#fff'; ctx.font = '700 8px Merriweather, Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('T', 0, -11);
-  ctx.fillStyle = '#9aa3a3'; for (let i = 0; i < 4; i++) ctx.fillRect(-9, -4 + i * 5, i === 3 ? 10 : 18, 2);
+  ctx.save(); ctx.translate(it.x, it.y + bob); ctx.rotate(Math.sin(t * 0.05 + it.x) * 0.12);
+  shadow(ctx, 8, 3, 5); ctx.fillStyle = '#fffdf6'; ctx.fillRect(-15, -19, 30, 38); noShadow(ctx);
+  ctx.fillStyle = '#0e6462'; ctx.fillRect(-15, -19, 30, 10);
+  ctx.fillStyle = '#fffdf6'; ctx.font = '700 8px Merriweather, Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('T', 0, -11);
+  ctx.fillStyle = '#b9b2a2'; for (let i = 0; i < 4; i++) ctx.fillRect(-10, -4 + i * 5, i === 3 ? 11 : 20, 2.2);
   ctx.restore();
 }
 
@@ -278,24 +284,21 @@ export function FlappyTrogon({ initialBest, shareUrl }: { initialBest: Best; sha
   });
   const layers = useRef<Partial<Record<City, Layers>>>({});
   const birdImg = useRef<HTMLCanvasElement | null>(null);
+  const grain = useRef<HTMLCanvasElement | null>(null);
   const reduced = useRef(false);
 
   useEffect(() => { try { const m = localStorage.getItem('flappy-muted'); if (m === '0') { setMuted(false); mutedRef.current = false; } } catch {} reduced.current = matchMedia('(prefers-reduced-motion: reduce)').matches; }, []);
   const play = (k: keyof ReturnType<typeof makeSound>, arg?: boolean) => { if (mutedRef.current) return; try { sound.current ??= makeSound(); (sound.current[k] as any)(arg); } catch {} };
 
-  /* colorful bird: logo silhouette painted like a real trogon (green back, red belly) */
+  /* the bird: exactly the logo's teal silhouette */
   useEffect(() => {
     const img = new Image(); img.src = '/games/trogon-bird.png';
     img.onload = () => {
       const c = makeCanvas(img.width, img.height), x = c.getContext('2d')!;
-      x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop';
-      const gr = x.createLinearGradient(0, 0, 0, img.height); gr.addColorStop(0, '#13a07a'); gr.addColorStop(0.45, '#0e7a6a'); gr.addColorStop(0.7, '#0e6462'); gr.addColorStop(1, '#0a4d4b'); x.fillStyle = gr; x.fillRect(0, 0, img.width, img.height);
-      x.fillStyle = '#e8383d'; x.beginPath(); x.ellipse(img.width * 0.83, img.height * 0.9, img.width * 0.09, img.height * 0.17, -0.2, 0, Math.PI * 2); x.fill(); // red belly
-      x.fillStyle = '#f2c14e'; x.beginPath(); x.moveTo(img.width, img.height * 0.66); x.lineTo(img.width * 0.95, img.height * 0.6); x.lineTo(img.width * 0.95, img.height * 0.72); x.fill(); // beak
-      x.globalCompositeOperation = 'source-over'; x.fillStyle = '#fff'; x.beginPath(); x.arc(img.width * 0.925, img.height * 0.62, 6, 0, Math.PI * 2); x.fill();
-      x.fillStyle = '#111'; x.beginPath(); x.arc(img.width * 0.93, img.height * 0.62, 3.2, 0, Math.PI * 2); x.fill();
+      x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#0e6462'; x.fillRect(0, 0, img.width, img.height);
       birdImg.current = c;
     };
+    grain.current = makeGrain();
   }, []);
 
   const reset = useCallback((c: City) => {
@@ -387,7 +390,7 @@ export function FlappyTrogon({ initialBest, shareUrl }: { initialBest: Best; sha
           const bx = near && Math.random() < 0.3 ? near.x + near.w / 2 : 30 + Math.random() * (W - 60);
           const by = near && bx === near.x + near.w / 2 ? near.gapY + CITIES.tehran.gap / 2 + 20 : 400 + Math.random() * 180;
           s.blasts.push({ x: bx, y: by, t: 0, max: big ? 70 : 45, size: big ? 1 : 0.6 });
-          for (let i = 0; i < (big ? 26 : 12); i++) s.parts.push({ x: bx, y: by, vx: (Math.random() - 0.5) * 7, vy: -Math.random() * 7, life: 0, max: 50 + Math.random() * 30, size: 2 + Math.random() * 3, color: Math.random() < 0.5 ? '#ffb347' : '#5a4a40', kind: 'debris' });
+          for (let i = 0; i < (big ? 26 : 12); i++) s.parts.push({ x: bx, y: by, vx: (Math.random() - 0.5) * 7, vy: -Math.random() * 7, life: 0, max: 50 + Math.random() * 30, size: 2 + Math.random() * 3, color: ['#f7892a', '#ffd34d', '#5a4a40', '#b4a596'][Math.floor(Math.random() * 4)], kind: 'debris' });
           if (big && !reduced.current) { s.shake = Math.max(s.shake, 9); s.flash = Math.max(s.flash, 0.32); }
           play('boom', big);
           s.nextBlast = 70 + Math.random() * 110;
@@ -409,59 +412,70 @@ export function FlappyTrogon({ initialBest, shareUrl }: { initialBest: Best; sha
       const n = s.night, c = s.city, L = (layers.current[c] ??= buildLayers(c));
       const sky = ctx.createLinearGradient(0, 0, 0, GROUND); sky.addColorStop(0, col(c, 'skyTop', n)); sky.addColorStop(1, col(c, 'skyBot', n));
       ctx.fillStyle = sky; ctx.fillRect(-20, -20, W + 40, H + 40);
-      if (n > 0.05) { ctx.fillStyle = `rgba(255,255,255,${0.8 * n})`; const r = rng(7); for (let i = 0; i < 70; i++) { const tw = 0.5 + 0.5 * Math.sin(s.t * 0.05 + i); ctx.globalAlpha = n * tw; ctx.fillRect(r() * W, r() * 380, 1.6, 1.6); } ctx.globalAlpha = 1; }
-      // sun / moon
-      ctx.globalAlpha = 1 - n; const sun = ctx.createRadialGradient(370, 130, 10, 370, 130, 90); sun.addColorStop(0, c === 'tehran' ? 'rgba(255,210,140,1)' : 'rgba(255,250,220,1)'); sun.addColorStop(0.3, 'rgba(255,230,160,.6)'); sun.addColorStop(1, 'rgba(255,230,160,0)'); ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(370, 130, 90, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = n; ctx.save(); ctx.beginPath(); ctx.arc(370, 120, 26, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = '#f4f1e6'; ctx.beginPath(); ctx.arc(370, 120, 26, 0, Math.PI * 2); ctx.arc(382, 112, 24, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.restore(); ctx.globalAlpha = 1;
-      // clouds (day)
-      if (n < 0.95) { ctx.fillStyle = c === 'tehran' ? `rgba(120,100,95,${0.5 * (1 - n)})` : `rgba(255,255,255,${0.85 * (1 - n)})`; for (let i = 0; i < 4; i++) { const cx = ((i * 170 - s.dist * 0.08) % (W + 200) + W + 200) % (W + 200) - 100, cy = 70 + i * 55; for (const [ex, ey, rx, ry] of [[0, 0, 46, 15], [26, -9, 28, 14], [-24, -4, 24, 11]]) { ctx.beginPath(); ctx.ellipse(cx + ex, cy + ey, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); } } }
+      if (n > 0.05) { const r = rng(7); for (let i = 0; i < 46; i++) { const tw = 0.6 + 0.4 * Math.sin(s.t * 0.05 + i); ctx.globalAlpha = n * tw; ctx.fillStyle = '#fff6d8'; const sx = r() * W, sy = r() * 380, sz = 1.5 + r() * 2; ctx.beginPath(); ctx.moveTo(sx, sy - sz * 2); ctx.lineTo(sx + sz * 0.6, sy); ctx.lineTo(sx, sy + sz * 2); ctx.lineTo(sx - sz * 0.6, sy); ctx.fill(); } ctx.globalAlpha = 1; }
+      // paper sun / moon
+      ctx.save(); shadow(ctx, 12, 3, 6);
+      if (n < 0.98) { ctx.globalAlpha = 1 - n; ctx.fillStyle = c === 'tehran' ? '#ffcf7a' : '#ffd166'; ctx.beginPath(); ctx.arc(370, 130, 40, 0, Math.PI * 2); ctx.fill(); }
+      if (n > 0.02) { ctx.globalAlpha = n; ctx.drawImage(moonCanvas(), 340, 90); }
+      ctx.restore(); ctx.globalAlpha = 1;
+      // paper clouds
+      ctx.save(); shadow(ctx, 10, 2, 5); ctx.fillStyle = col(c, 'cloud', n);
+      for (let i = 0; i < 4; i++) { const cx = ((i * 170 - s.dist * 0.08) % (W + 200) + W + 200) % (W + 200) - 100, cy = 70 + i * 55; ctx.beginPath(); for (const [ex, ey, rx, ry] of [[0, 0, 46, 15], [26, -9, 28, 14], [-24, -4, 24, 11]]) { ctx.moveTo(cx + ex + rx, cy + ey); ctx.ellipse(cx + ex, cy + ey, rx, ry, 0, 0, Math.PI * 2); } ctx.fill(); }
+      ctx.restore();
       const tile = (img: [HTMLCanvasElement, HTMLCanvasElement], speedF: number) => {
         const off = -((s.dist * speedF) % (W * 2));
         for (const [i, a] of [[0, 1 - n], [1, n]] as const) { if (a < 0.02) continue; ctx.globalAlpha = a; ctx.drawImage(img[i], off, 0, W * 2, H); ctx.drawImage(img[i], off + W * 2, 0, W * 2, H); }
         ctx.globalAlpha = 1;
       };
       tile(L.far, 0.15);
-      // blasts behind the city
+      // air strikes: layered paper bursts behind the city
       for (const b of s.blasts) {
-        const k = b.t / b.max, R = (30 + 90 * b.size) * Math.min(1, k * 3);
-        const fb = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, R);
-        fb.addColorStop(0, `rgba(255,250,210,${(1 - k) * 0.95})`); fb.addColorStop(0.35, `rgba(255,160,40,${(1 - k) * 0.85})`); fb.addColorStop(1, 'rgba(200,40,10,0)');
-        ctx.fillStyle = fb; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
-        if (k < 0.15) { ctx.strokeStyle = `rgba(255,255,255,${(0.15 - k) * 4})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, R * 1.6, 0, 7); ctx.stroke(); }
+        const k = b.t / b.max, grow = Math.min(1, k * 4), R = (34 + 80 * b.size) * grow * (1 - k * 0.25);
+        ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 1.6); shadow(ctx, 10, 3, 5, 'rgba(90,20,0,.35)');
+        for (const [cc, sc] of [['#d8342a', 1], ['#f7892a', 0.74], ['#ffd34d', 0.48], ['#fff6d0', 0.22]] as [string, number][]) {
+          ctx.fillStyle = cc; ctx.beginPath(); const spikes = 11, rr = R * sc;
+          for (let i = 0; i <= spikes * 2; i++) { const ang = (i / (spikes * 2)) * Math.PI * 2 + b.x, rad = i % 2 ? rr * 0.62 : rr; ctx.lineTo(b.x + Math.cos(ang) * rad, b.y + Math.sin(ang) * rad); }
+          ctx.closePath(); ctx.fill(); noShadow(ctx);
+        }
+        ctx.restore();
       }
-      for (const p of s.parts) if (p.kind === 'smoke') { const a = (1 - p.life / p.max) * 0.55; ctx.fillStyle = n > 0.5 ? `rgba(25,18,18,${a})` : `rgba(70,60,58,${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 7); ctx.fill(); }
+      for (const p of s.parts) if (p.kind === 'smoke') { // paper smoke puffs (darker disc offset = paper shadow)
+        const a = Math.min(1, (1 - p.life / p.max) * 1.4); ctx.globalAlpha = a;
+        ctx.fillStyle = n > 0.5 ? '#160f10' : '#4a3f3c'; ctx.beginPath(); ctx.arc(p.x + 2, p.y + 4, p.size, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = n > 0.5 ? '#2e2426' : '#7a6e6a'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
       tile(L.mid, 0.4);
-      if (c === 'tehran') { const glow = ctx.createLinearGradient(0, GROUND - 140, 0, GROUND); glow.addColorStop(0, 'rgba(255,90,30,0)'); glow.addColorStop(1, `rgba(255,90,30,${0.18 + 0.18 * n})`); ctx.fillStyle = glow; ctx.fillRect(0, GROUND - 140, W, 140); }
       // obstacles & articles
       for (const o of s.obs) drawObstacle(ctx, c, o, cfg.gap, n, s.t);
       for (const it of s.items) if (!it.taken) drawArticle(ctx, it, s.t);
-      // ground
-      ctx.fillStyle = col(c, 'ground', n); ctx.fillRect(-20, GROUND, W + 40, H - GROUND + 20);
-      ctx.fillStyle = c === 'dubai' ? (n > 0.5 ? '#c9b26a' : '#f4d35e') : 'rgba(0,0,0,.18)';
-      const go = -(s.dist % 40);
-      if (c === 'dubai') for (let x = go; x < W; x += 40) ctx.fillRect(x, GROUND + 38, 22, 4);
-      else for (let x = go; x < W + 40; x += 40) { ctx.fillRect(x, GROUND, 2, 26); ctx.fillRect(x + 20, GROUND + 26, 2, 26); ctx.fillRect(x - 20, GROUND + 25, 40, 2); }
-      ctx.fillStyle = c === 'jerusalem' ? mix('#bda877', '#4a4458', n) : c === 'dubai' ? mix('#e9cf96', '#3a3352', n) : mix('#4d423c', '#1c1514', n); ctx.fillRect(-20, GROUND, W + 40, 6);
-      if (c === 'tehran') { ctx.fillStyle = 'rgba(30,22,20,.6)'; const r = rng(11); for (let i = 0; i < 14; i++) { const x = ((r() * W * 2 - s.dist) % (W + 40) + W + 40) % (W + 40) - 20; ctx.fillRect(x, GROUND + 8 + r() * 60, 6 + r() * 10, 4 + r() * 5); } }
-      // particles (sparks, debris)
-      for (const p of s.parts) if (p.kind !== 'smoke') { ctx.globalAlpha = 1 - p.life / p.max; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); }
+      // paper ground strip
+      ctx.save(); shadow(ctx, 12, 0, -4, 'rgba(45,30,15,.3)'); ctx.fillStyle = col(c, 'ground', n); ctx.fillRect(-20, GROUND, W + 40, H - GROUND + 20); ctx.restore();
+      ctx.fillStyle = col(c, 'groundEdge', n); ctx.fillRect(-20, GROUND, W + 40, 7);
+      const go = -(s.dist % 48);
+      if (c === 'dubai') { ctx.fillStyle = n > 0.5 ? '#c9b26a' : '#f4d35e'; for (let x = go; x < W; x += 48) ctx.fillRect(x, GROUND + 40, 26, 5); }
+      else { ctx.fillStyle = mix(c === 'jerusalem' ? '#dcb877' : '#6a5c52', c === 'jerusalem' ? '#454060' : '#231c1a', n); for (let x = go; x < W + 48; x += 48) { ctx.fillRect(x + 4, GROUND + 16, 40, 22); ctx.fillRect(x + 28, GROUND + 46, 40, 22); } }
+      if (c === 'tehran') { ctx.fillStyle = n > 0.5 ? '#141010' : '#3a302c'; const r = rng(11); for (let i = 0; i < 12; i++) { const x = ((r() * W * 2 - s.dist) % (W + 40) + W + 40) % (W + 40) - 20; ctx.beginPath(); ctx.moveTo(x, GROUND + 12 + r() * 50); ctx.lineTo(x + 8 + r() * 8, GROUND + 6 + r() * 50); ctx.lineTo(x + 14, GROUND + 16 + r() * 50); ctx.fill(); } }
+      // sparks & debris (little paper bits)
+      for (const p of s.parts) if (p.kind !== 'smoke') { ctx.globalAlpha = 1 - p.life / p.max; ctx.fillStyle = p.color; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.life * 0.2); ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7); ctx.restore(); }
       ctx.globalAlpha = 1;
-      // bird
+      // the bird, with a paper shadow
       if (birdImg.current) {
         const bw = 128, bh = bw * (birdImg.current.height / birdImg.current.width);
         ctx.save(); ctx.translate(BIRD_X, s.y); ctx.rotate(s.rot);
         const squash = s.flapT > 0 ? 0.82 + 0.18 * (1 - s.flapT / 10) : 1;
-        ctx.scale(1, squash);
+        ctx.scale(1, squash); shadow(ctx, 8, 3, 6, 'rgba(30,20,10,.4)');
         ctx.drawImage(birdImg.current, -bw * 0.84, -bh * 0.62, bw, bh);
         ctx.restore();
       }
+      if (grain.current) { ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(grain.current, 0, 0); ctx.globalCompositeOperation = 'source-over'; }
       if (s.flash > 0.01) { ctx.fillStyle = `rgba(255,230,190,${s.flash})`; ctx.fillRect(-20, -20, W + 40, H + 40); }
       ctx.restore();
       // HUD
       if (s.mode === 'play' || s.mode === 'ready') {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.font = '900 52px Merriweather, Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.fillStyle = '#fff';
-        ctx.strokeText(String(s.score), W / 2, 86); ctx.fillText(String(s.score), W / 2, 86);
+        ctx.font = '900 54px Merriweather, Georgia, serif'; ctx.textAlign = 'center'; shadow(ctx, 6, 3, 5, 'rgba(30,20,10,.45)'); ctx.fillStyle = '#fffdf6';
+        ctx.fillText(String(s.score), W / 2, 86); noShadow(ctx);
       }
       raf = requestAnimationFrame(loop);
     };
