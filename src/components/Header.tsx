@@ -4,6 +4,7 @@ import { currentUser } from '@/lib/auth';
 import { ThemeToggle } from './client';
 import { EditionDate } from './LocalTime';
 import { HeaderSearch } from './HeaderSearch';
+import { GamesMenu } from './GamesMenu';
 
 
 export async function Header({ active }: { active?: string }) {
@@ -48,6 +49,7 @@ export async function Header({ active }: { active?: string }) {
               <li key={s.slug}><Link href={`/s/${s.slug}`} aria-current={active === s.slug ? 'page' : undefined}>{s.name}</Link></li>
             ))}
             <li><Link href="/archive" aria-current={active === 'archive' ? 'page' : undefined}>Archive</Link></li>
+            <GamesMenu active={active === 'games'} />
           </ul>
         </nav>
       </div>

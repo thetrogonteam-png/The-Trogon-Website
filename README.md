@@ -94,7 +94,8 @@ API: `POST /api/briefs`, header `Authorization: Bearer <key>`, JSON `{"title": "
 ## How things work
 
 - **Publishing:** New post → write → **Continue** → Publish now or Schedule → choose whether to email subscribers and send a push notification. Already-published posts show **Update** instead. Scheduled posts go out automatically (checked every minute).
-- **Lead story:** Posts → **Pin to lead** (or Settings in the editor). Without a pin, the newest article leads.
+- **Home page:** Dashboard → **Home page**. Build it from rows (1–4 columns, or main + side) and blocks: top story package (NYT style, optionally boxed), single story, story grid, headline list, Most recent, section divider with links, button, text box, Most read, Middle East Briefs, sign-up box, games promo. Each story slot is a specific article or a rule (Newest, Newest in a section, Most popular); rules never repeat an article shown higher up. Drag blocks between columns; the **Phone** tab lets you reorder or hide blocks for phones. Changes save as a draft: **Preview**, then **Publish**. **Versions** restores earlier layouts.
+- **Games:** Flappy Trogon at `/games/flappy-trogon` (signed-in readers only). Three cities: Jerusalem (easy), Dubai (medium), Tehran (hard). Best scores are saved per account and city. The header's **Games** menu lists the games; add new ones in `src/components/GamesMenu.tsx`.
 - **Versions:** the editor saves as you type and keeps a version every 10 minutes and on every save/publish. **History** restores any of them.
 - **Comments:** readers need an account and must have clicked the confirmation link in their welcome email. Comments appear instantly; delete them or ban users from **Comments**.
 - **Sign-in for readers:** email + password, with “Forgot password?” to reset by email. Readers can pause emails or delete their account from their account page.

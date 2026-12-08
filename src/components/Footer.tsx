@@ -14,10 +14,11 @@ export async function Footer() {
         <div className="foot-grid">
           <div>
             <span className="logo"><img className="light" src="/brand/logo.png" alt="The Trogon" /><img className="dark" src="/brand/logo-dark.png" alt="" aria-hidden="true" /></span>
-            <p style={{ margin: 0, maxWidth: 320 }}>Independent analysis of Israel, the Middle East and the powers that shape it.</p>
+            <p style={{ margin: 0, maxWidth: 320 }}>Your trusted newsletter for reliable, independent analysis of Middle East geopolitics!</p>
           </div>
           <div><h3>Sections</h3><ul>{SECTIONS.map(x => <li key={x.slug}><Link href={`/s/${x.slug}`}>{x.name}</Link></li>)}<li><Link href="/archive">Archive</Link></li></ul></div>
-          <div><h3>The Trogon</h3><ul>{pages.map(p => <li key={p.slug}><Link href={`/p/${p.slug}`}>{p.title}</Link></li>)}</ul></div>
+          <div><h3>Games</h3><ul><li><Link href="/games/flappy-trogon">Flappy Trogon</Link></li></ul>
+            <h3 style={{ marginTop: 18 }}>The Trogon</h3><ul>{pages.map(p => <li key={p.slug}><Link href={`/p/${p.slug}`}>{p.title}</Link></li>)}</ul></div>
           <div><h3>Follow</h3><ul>
             <li><Link href="/signup">Sign up</Link></li>
             <li><Link href="/briefs">Middle East Briefs</Link></li>
