@@ -8,8 +8,13 @@ import bcrypt from 'bcryptjs';
 import { DEFAULT_PAGES } from './default-pages.mjs';
 
 // Migrations need a direct (non-pooled) connection; Neon's Vercel integration provides DATABASE_URL_UNPOOLED.
-const url = process.env.DATABASE_URL_UNPOOLED || process.env.POSTGRES_URL_NON_POOLING || process.env.DATABASE_URL;
-if (!url) { console.error('DATABASE_URL is not set.'); process.exit(1); }
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.POSTGRES_URL_NON_POOLING || process.env.DATABASE_URL || process.env.POSTGRES_URL;
+if (!url) {
+  console.error('\n[migrate] No database connected.\n' +
+    'On Vercel: open your project → Storage → Create Database → Neon → Connect it to this project (all environments),\n' +
+    'then Deployments → ⋯ → Redeploy. Neon adds DATABASE_URL for you.\n');
+  process.exit(1);
+}
 
 const client = new pg.Client({ connectionString: url, ssl: /sslmode=require|neon\.tech/.test(url) ? { rejectUnauthorized: false } : undefined });
 await client.connect();

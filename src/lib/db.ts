@@ -4,7 +4,7 @@ import { attachDatabasePool } from '@vercel/functions';
 
 declare global { var __trogonPool: pg.Pool | undefined; }
 
-const url = process.env.DATABASE_URL;
+const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 const onVercel = !!process.env.VERCEL;
 export const pool: pg.Pool = globalThis.__trogonPool ?? new pg.Pool({
   connectionString: url,
