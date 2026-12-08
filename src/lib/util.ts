@@ -4,7 +4,7 @@ export const stripTags = (h: string) => h.replace(/<(script|style)[\s\S]*?<\/\1>
 export const excerpt = (h: string, n = 200) => { const t = stripTags(h); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; };
 export const readingMinutes = (h: string) => Math.max(1, Math.round(stripTags(h).split(' ').length / 230));
 
-const TZ = 'Asia/Jerusalem';
+const TZ = 'America/New_York';
 export const fmtDate = (d: Date | string | null | undefined) => d ? new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: TZ }) : '';
 export const fmtShort = (d: Date | string | null | undefined) => d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: TZ }) : '';
 export const fmtDateTime = (d: Date | string | null | undefined) => d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: TZ }) : '';

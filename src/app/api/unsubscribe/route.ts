@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { q } from '@/lib/db';
-import { SITE } from '@/lib/config';
 // One-click unsubscribe (RFC 8058) used by Gmail/Apple Mail's "Unsubscribe" button.
 export async function POST(req: Request) {
   const t = new URL(req.url).searchParams.get('t') || '';
@@ -8,5 +7,5 @@ export async function POST(req: Request) {
   return new NextResponse('Unsubscribed', { status: 200 });
 }
 export async function GET(req: Request) {
-  return NextResponse.redirect(`${SITE.url}/unsubscribe?t=${encodeURIComponent(new URL(req.url).searchParams.get('t') || '')}`);
+  return NextResponse.redirect(new URL(`/unsubscribe?t=${encodeURIComponent(new URL(req.url).searchParams.get('t') || '')}`, req.url));
 }

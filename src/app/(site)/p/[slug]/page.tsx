@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
+import { LocalTime } from '@/components/LocalTime';
 import { notFound } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { one } from '@/lib/db';
 import { renderArticle } from '@/lib/render';
-import { fmtDate } from '@/lib/util';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ slug: string }> };
@@ -16,7 +16,7 @@ export default async function StaticPage({ params }: P) {
     <main id="main" className="wrap"><div className="static">
       <h1>{p.title}</h1>
       <div className="prose" dangerouslySetInnerHTML={{ __html: renderArticle(p.content_html).html }} />
-      <p className="fine">Last updated {fmtDate(p.updated_at)}</p>
+      <p className="fine">Last updated <LocalTime iso={p.updated_at} /></p>
     </div></main>
   </>);
 }

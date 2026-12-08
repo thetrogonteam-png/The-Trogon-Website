@@ -1,6 +1,6 @@
 import Link from 'next/link';
+import { LocalTime } from '@/components/LocalTime';
 import { q } from '@/lib/db';
-import { timeAgo } from '@/lib/util';
 import { CommentModActions } from '@/components/admin/CommentModActions';
 type C = { id: number; body: string; created_at: string; deleted_at: string | null; user_id: number; email: string; name: string | null; banned: boolean; title: string; slug: string };
 export default async function Comments({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
@@ -16,7 +16,7 @@ export default async function Comments({ searchParams }: { searchParams: Promise
       {rows.map(c => (
         <div className="row" key={c.id} style={{ alignItems: 'start' }}>
           <div style={{ minWidth: 0 }}>
-            <div className="m" style={{ marginTop: 0 }}><strong style={{ color: 'var(--ink)' }}>{c.name || c.email}</strong><span>{c.email}</span><span>{timeAgo(c.created_at)}</span><span>on <a href={`/a/${c.slug}#comment-${c.id}`} target="_blank" style={{ color: 'var(--teal)' }}>{c.title}</a></span>{c.banned && <span className="pill">Banned</span>}</div>
+            <div className="m" style={{ marginTop: 0 }}><strong style={{ color: 'var(--ink)' }}>{c.name || c.email}</strong><span>{c.email}</span><span><LocalTime iso={c.created_at} f="ago" /></span><span>on <a href={`/a/${c.slug}#comment-${c.id}`} target="_blank" style={{ color: 'var(--teal)' }}>{c.title}</a></span>{c.banned && <span className="pill">Banned</span>}</div>
             <p style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.body}</p>
           </div>
           {!all && <CommentModActions id={c.id} userId={c.user_id} banned={c.banned} />}

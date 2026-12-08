@@ -34,7 +34,7 @@ export const sendOne = (m: Mail) => sendBatch([m]);
 /** Shared email frame: logo, content, footer. */
 export function emailLayout(inner: string, footer = '') {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>
-<body style="margin:0;background:#f4f5f5;padding:24px 0;font-family:Georgia,'Times New Roman',serif;color:#1d1d1d">
+<body style="margin:0;background:#f4f5f5;padding:24px 0;font-family:'Roboto Slab',Georgia,'Times New Roman',serif;color:#1d1d1d">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff">
 <tr><td style="padding:28px 32px 18px;text-align:center;border-bottom:3px double #000"><a href="${SITE.url}"><img src="${SITE.url}/brand/logo.png" width="220" alt="The Trogon" style="display:inline-block;width:220px;height:auto;border:0"></a></td></tr>
@@ -44,11 +44,11 @@ export function emailLayout(inner: string, footer = '') {
 }
 
 export function loginEmail(link: string, purpose: 'login' | 'reset' | 'welcome') {
-  const title = purpose === 'reset' ? 'Reset your password' : purpose === 'welcome' ? 'Confirm your subscription' : 'Sign in to The Trogon';
+  const title = purpose === 'reset' ? 'Set your password' : purpose === 'welcome' ? 'Welcome to The Trogon' : 'Sign in to The Trogon';
   const lead = purpose === 'reset' ? 'Use the button below to choose a new password. The link expires in an hour.'
-    : purpose === 'welcome' ? 'Thanks for subscribing to The Trogon. Confirm your email to read the full archive and get new articles in your inbox.'
+    : purpose === 'welcome' ? 'Welcome to The Trogon. You can now read the full archive, and new articles will arrive in this inbox. Confirm your email address to join the conversation in the comments.'
     : 'Use the button below to sign in. The link expires in 30 minutes and works once.';
-  const cta = purpose === 'reset' ? 'Choose a new password' : purpose === 'welcome' ? 'Confirm and sign in' : 'Sign in';
+  const cta = purpose === 'reset' ? 'Choose a password' : purpose === 'welcome' ? 'Confirm my email' : 'Sign in';
   return {
     subject: title,
     html: emailLayout(`<h1 style="font-size:26px;margin:0 0 12px">${title}</h1><p style="margin:0 0 22px">${lead}</p>

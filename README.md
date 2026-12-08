@@ -3,7 +3,7 @@
 The website for **thetrogon.com**: a WSJ-style news site for readers, plus a Substack-style dashboard where only you can publish.
 
 - **Readers** get the front page (lead story, latest, section bands, Middle East Briefs column), section pages, archive, search, articles with share/save/text-size/dark mode, comments, a "For you" feed, reading history, push notifications and an installable phone app (PWA).
-- **The wall:** your **3 newest articles** (not counting Announcements) are open to everyone. Everything older asks for a **free account** (email only). Announcements are always free. Paid plans are built in but switched off.
+- **The wall:** your **3 newest articles** (not counting Announcements) are open to everyone. Everything older asks readers to **sign up** (email + password, free). Signing up = full archive + new articles by email. Announcements are always free. Paid plans are built in but switched off.
 - **You** get `/admin`: editor with autosave, version history, scheduling, footnotes, embeds, galleries, PDFs, Google Docs/Word import; one-click email to subscribers; stats; subscriber manager; comment moderation; briefs; pages; Substack import.
 
 Tech: Next.js 15 (React 19), PostgreSQL, Tiptap editor. Runs free on Vercel + Neon + Cloudflare R2, or on any Node server.
@@ -63,7 +63,7 @@ Publishing with **Publish now** emails and notifies immediately; the timer is on
 ### Alternative: a regular server (Railway or any VPS)
 `npm run build`, then `npm start` (it runs the database setup first). Mount a disk and set `UPLOAD_DIR` instead of the `S3_*` variables. Scheduled jobs run inside the server, so the GitHub timer isn’t needed.
 
-## 3. Email (newsletters + sign-in links)
+## 3. Email (newsletters, welcome and password-reset emails)
 
 1. Create a free account at **resend.com** and add the domain `thetrogon.com`. Add the DNS records it gives you (this stops your newsletter landing in spam).
 2. Create an API key → set `RESEND_API_KEY` in Vercel. Set `EMAIL_FROM="The Trogon <news@thetrogon.com>"`. Redeploy.
@@ -77,11 +77,11 @@ Check Resend’s current pricing: its free tier has a daily sending cap that one
 ## 4. Bring in your Substack archive
 
 Dashboard → **Import** → upload the Substack export zip → check sections → **Import**.
-Posts keep their dates and are never re-emailed. Images and PDFs are copied into your R2 storage. Your 1,256 subscribers are added; those who had turned off Substack emails stay unsubscribed. Importing again updates posts instead of duplicating them.
+Posts keep their dates and are never emailed. Images and PDFs are copied into your R2 storage. Importing again updates posts instead of duplicating them. Subscribers are **not** imported: readers sign up on the new site themselves.
 
 Imported posts that were page images stay page images; open any of them in the editor to retype or replace them, add a subheadline, or set a lead image.
 
-**Tell your Substack subscribers** you've moved before your first newsletter from the new site, so they recognize the new sender.
+**Tell your Substack readers** about the new site (one last Substack post works) so they can sign up there.
 
 ## 5. Connect your News Brief script
 
@@ -96,11 +96,11 @@ API: `POST /api/briefs`, header `Authorization: Bearer <key>`, JSON `{"title": "
 - **Publishing:** New post → write → **Continue** → Publish now or Schedule → choose whether to email subscribers and send a push notification. Already-published posts show **Update** instead. Scheduled posts go out automatically (checked every minute).
 - **Lead story:** Posts → **Pin to lead** (or Settings in the editor). Without a pin, the newest article leads.
 - **Versions:** the editor saves as you type and keeps a version every 10 minutes and on every save/publish. **History** restores any of them.
-- **Comments:** readers need a free account and must have clicked the confirmation link in their welcome email. Comments appear instantly; delete them or ban users from **Comments**.
-- **Sign-in for readers:** by emailed link (no password needed) or an optional password.
+- **Comments:** readers need an account and must have clicked the confirmation link in their welcome email. Comments appear instantly; delete them or ban users from **Comments**.
+- **Sign-in for readers:** email + password, with “Forgot password?” to reset by email. Readers can pause emails or delete their account from their account page.
 - **Stats:** built in, no cookies, no IP addresses stored. Optional Plausible: set `PLAUSIBLE_DOMAIN`.
 - **Paid plans (dormant):** add Stripe keys (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY`), then turn on in Settings. Posts get a "Paid subscribers only" option.
-- **Legal pages:** About, Editorial Standards, Corrections, Privacy and Terms are first drafts under **Pages**. Review them before launch; they aren't legal advice. They use `contact@thetrogon.com`; change it if needed.
+- **Pages:** About, Privacy Policy and Terms of Use are first drafts under **Pages**. Review them before launch; they aren’t legal advice. They list thetrogonteam@gmail.com as the contact address.
 
 ## Where things are
 

@@ -1,17 +1,18 @@
 import type { Metadata } from 'next';
+import { LocalTime } from '@/components/LocalTime';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { Story } from '@/components/Story';
 import { Comments } from '@/components/Comments';
-import { SaveButton, ShareBar, TextSize, Tracker, SubscribeForm } from '@/components/client';
+import { SaveButton, ShareBar, TextSize, Tracker, SignupForm } from '@/components/client';
 import { bySlug, access, related, lockedSet } from '@/lib/posts';
 import { currentUser } from '@/lib/auth';
 import { getSettings } from '@/lib/settings';
 import { renderArticle, previewBlocks } from '@/lib/render';
 import { q, one } from '@/lib/db';
 import { SITE, sectionName } from '@/lib/config';
-import { excerpt, fmtDate, readingMinutes } from '@/lib/util';
+import { excerpt, readingMinutes } from '@/lib/util';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ slug: string }>; searchParams: Promise<{ welcome?: string }> };
@@ -62,8 +63,8 @@ export default async function ArticlePage({ params, searchParams }: P) {
   return (<>
     <Header active={post.section} />
     <main id="main" className="wrap">
-      {post.status !== 'published' && <div className="notice" style={{ maxWidth: 720, margin: '20px auto 0' }}>Preview. This article is a {post.status === 'scheduled' ? `scheduled post (publishes ${fmtDate(post.scheduled_at)})` : 'draft'} and isn’t visible to readers. <Link href={`/admin/posts/${post.id}`}>Back to editor</Link></div>}
-      {sp.welcome && <div className="notice" style={{ maxWidth: 720, margin: '20px auto 0' }}>Welcome to The Trogon. You now have full access. We’ve sent a confirmation email.</div>}
+      {post.status !== 'published' && <div className="notice" style={{ maxWidth: 720, margin: '20px auto 0' }}>Preview. This article is a {post.status === 'scheduled' ? `scheduled post` : 'draft'} and isn’t visible to readers. <Link href={`/admin/posts/${post.id}`}>Back to editor</Link></div>}
+      {sp.welcome && <div className="notice" style={{ maxWidth: 720, margin: '20px auto 0' }}>Welcome to The Trogon. You now have full access to the archive, and new articles will come to your inbox.</div>}
       <article className="article">
         <header className="article-head">
           <p className="kicker"><Link href={`/s/${post.section}`}>{sectionName(post.section)}</Link></p>
@@ -72,8 +73,8 @@ export default async function ArticlePage({ params, searchParams }: P) {
         </header>
         <div className="byline">
           <span>
-            <time dateTime={new Date(date).toISOString()}>{fmtDate(date)}</time>
-            {updated && <> · Updated {fmtDate(post.updated_at)}</>}
+            <LocalTime iso={date} />
+            {updated && <> · Updated <LocalTime iso={post.updated_at} /></>}
             {' · '}{readingMinutes(post.content_html)} min read
           </span>
           <span className="tools">
@@ -97,10 +98,10 @@ export default async function ArticlePage({ params, searchParams }: P) {
                 <p>Upgrade to read it in full and support independent analysis.</p>
                 <Link className="btn" href="/subscribe">See plans</Link>
               </>) : (<>
-                <h2>Subscribe free to keep reading</h2>
-                <p>Our three newest articles are open to everyone. Subscribe with your email to read the full archive, including this piece.</p>
-                <SubscribeForm next={`/a/${post.slug}`} compact />
-                <p className="fine">Already subscribed? <Link href={`/login?next=/a/${post.slug}`}>Sign in</Link>. Free, no card needed. Unsubscribe anytime.</p>
+                <h2>Sign up to keep reading</h2>
+                <p>Our three newest articles are open to everyone. Sign up free to read the full archive, including this piece, and get new articles by email.</p>
+                <SignupForm next={`/a/${post.slug}`} compact />
+                <p className="fine">Already have an account? <Link href={`/login?next=/a/${post.slug}`}>Sign in</Link>. Free, no card needed.</p>
               </>)}
             </div>
           </div>

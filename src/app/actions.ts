@@ -3,8 +3,8 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { q, one } from '@/lib/db';
 import {
-  currentUser, createSession, destroySession, upsertReader, createLoginToken, consumeLoginToken,
-  checkPassword, hashPassword, safeNext, type User,
+  currentUser, createSession, destroySession, createLoginToken, consumeLoginToken,
+  checkPassword, hashPassword, safeNext, randomToken, type User,
 } from '@/lib/auth';
 import { sendOne, loginEmail } from '@/lib/email';
 import { SITE, sectionBySlug } from '@/lib/config';
@@ -13,26 +13,29 @@ import { allow, clientIp } from '@/lib/ratelimit';
 
 export type FormState = { ok?: boolean; error?: string; message?: string } | undefined;
 
-/* ---------- Subscribe (free account) ---------- */
-/** New email → account created and signed in right away. Existing email → we email a sign-in link (so nobody can take over an account by typing its address). */
-export async function subscribe(_: FormState, fd: FormData): Promise<FormState> {
+/* ---------- Sign up (an account = a subscription: full archive + new articles by email) ---------- */
+export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
   const email = String(fd.get('email') || '').trim().toLowerCase();
+  const password = String(fd.get('password') || '');
   const name = String(fd.get('name') || '').trim().slice(0, 80) || null;
   const next = safeNext(fd.get('next'), '/');
   if (!isEmail(email)) return { error: 'Enter a valid email address.' };
-  if (!allow(`sub:${await clientIp()}`, 8, 60 * 60_000)) return { error: 'Too many attempts. Try again in a little while.' };
-  const { user, created } = await upsertReader(email, name);
-  if (user.banned) return { error: 'This account has been suspended.' };
-  if (created) {
-    await createSession(user.id);
-    const token = await createLoginToken(email, 'login', next);
-    const m = loginEmail(`${SITE.url}/auth/verify?t=${token}`, 'welcome');
-    sendOne({ to: email, ...m }).catch(() => {});
-    redirect(next === '/' ? '/welcome' : `${next}${next.includes('?') ? '&' : '?'}welcome=1`);
+  if (password.length < 8) return { error: 'Choose a password of at least 8 characters.' };
+  if (!allow(`signup:${await clientIp()}`, 8, 60 * 60_000)) return { error: 'Too many attempts. Try again in a little while.' };
+  const existing = await one<{ id: number; password_hash: string | null }>(`SELECT id, password_hash FROM users WHERE email=$1`, [email]);
+  if (existing) {
+    return { error: existing.password_hash
+      ? 'There’s already an account with this email. Sign in instead.'
+      : 'There’s already an account with this email. Use “Forgot password?” on the sign-in page to set a password.' };
   }
+  const user = await one<{ id: number }>(
+    `INSERT INTO users (email, name, password_hash, unsubscribe_token, source, email_pref) VALUES ($1,$2,$3,$4,'signup','all') RETURNING id`,
+    [email, name, await hashPassword(password), randomToken(18)]);
+  await createSession(user!.id);
+  // Welcome email with a confirmation link (confirming unlocks commenting).
   const token = await createLoginToken(email, 'login', next);
-  await sendOne({ to: email, ...loginEmail(`${SITE.url}/auth/verify?t=${token}`, 'login') });
-  return { ok: true, message: `You're already subscribed. We've emailed a sign-in link to ${email}.` };
+  sendOne({ to: email, ...loginEmail(`${SITE.url}/auth/verify?t=${token}`, 'welcome') }).catch(() => {});
+  redirect(next === '/' ? '/welcome' : `${next}${next.includes('?') ? '&' : '?'}welcome=1`);
 }
 
 /* ---------- Sign in ---------- */
@@ -44,25 +47,11 @@ export async function signInWithPassword(_: FormState, fd: FormData): Promise<Fo
   if (!allow(`login:${ip}`, 10, 15 * 60_000) || !allow(`login:${email}`, 8, 15 * 60_000)) return { error: 'Too many attempts. Wait 15 minutes and try again.' };
   const u = await one<User & { password_hash: string | null }>(`SELECT * FROM users WHERE email=$1`, [email]);
   if (!u || !(await checkPassword(password, u.password_hash))) {
-    return { error: u && !u.password_hash ? 'This account has no password yet. Use “Email me a sign-in link” instead.' : 'Wrong email or password.' };
+    return { error: u && !u.password_hash ? 'This account doesn’t have a password yet. Click “Forgot password?” to set one.' : 'Wrong email or password.' };
   }
   if (u.banned) return { error: 'This account has been suspended.' };
   await createSession(u.id);
   redirect(u.role === 'admin' && next === '/' ? '/admin' : next);
-}
-
-export async function sendSignInLink(_: FormState, fd: FormData): Promise<FormState> {
-  const email = String(fd.get('email') || '').trim().toLowerCase();
-  const next = safeNext(fd.get('next'), '/');
-  if (!isEmail(email)) return { error: 'Enter a valid email address.' };
-  if (!allow(`link:${await clientIp()}`, 6, 15 * 60_000) || !allow(`link:${email}`, 3, 15 * 60_000)) return { error: 'Too many requests. Wait a few minutes.' };
-  const u = await one<{ id: number }>(`SELECT id FROM users WHERE email=$1 AND NOT banned`, [email]);
-  if (u) {
-    const token = await createLoginToken(email, 'login', next);
-    await sendOne({ to: email, ...loginEmail(`${SITE.url}/auth/verify?t=${token}`, 'login') });
-  }
-  // Same message either way, so the form can't be used to discover who subscribes.
-  return { ok: true, message: `If ${email} has an account, a sign-in link is on its way. Check your inbox.` };
 }
 
 export async function requestPasswordReset(_: FormState, fd: FormData): Promise<FormState> {
@@ -80,7 +69,7 @@ export async function requestPasswordReset(_: FormState, fd: FormData): Promise<
 export async function resetPassword(_: FormState, fd: FormData): Promise<FormState> {
   const token = String(fd.get('token') || '');
   const password = String(fd.get('password') || '');
-  if (password.length < 10) return { error: 'Use at least 10 characters.' };
+  if (password.length < 8) return { error: 'Use at least 8 characters.' };
   const t = await consumeLoginToken(token, 'reset');
   if (!t) return { error: 'This reset link has expired or was already used. Request a new one.' };
   const u = await one<{ id: number }>(`UPDATE users SET password_hash=$2 WHERE email=$1 RETURNING id`, [t.email, await hashPassword(password)]);
@@ -108,7 +97,7 @@ export async function updateAccount(_: FormState, fd: FormData): Promise<FormSta
 export async function setPassword(_: FormState, fd: FormData): Promise<FormState> {
   const u = await currentUser(); if (!u) return { error: 'Sign in first.' };
   const pw = String(fd.get('password') || '');
-  if (pw.length < 10) return { error: 'Use at least 10 characters.' };
+  if (pw.length < 8) return { error: 'Use at least 8 characters.' };
   const row = await one<{ password_hash: string | null }>(`SELECT password_hash FROM users WHERE id=$1`, [u.id]);
   if (row?.password_hash && !(await checkPassword(String(fd.get('current') || ''), row.password_hash))) return { error: 'Your current password is wrong.' };
   await q(`UPDATE users SET password_hash=$2 WHERE id=$1`, [u.id, await hashPassword(pw)]);

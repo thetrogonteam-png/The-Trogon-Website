@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource-variable/source-serif-4/opsz.css';
-import '@fontsource-variable/source-serif-4/opsz-italic.css';
-import '@fontsource/libre-franklin/400.css';
-import '@fontsource/libre-franklin/500.css';
-import '@fontsource/libre-franklin/600.css';
-import '@fontsource/libre-franklin/700.css';
+import '@fontsource/merriweather/400.css';
+import '@fontsource/merriweather/400-italic.css';
+import '@fontsource/merriweather/700.css';
+import '@fontsource/merriweather/900.css';
+import '@fontsource-variable/roboto-slab/index.css';
 import './globals.css';
 import { SITE } from '@/lib/config';
 

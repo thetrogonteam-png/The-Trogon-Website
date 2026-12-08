@@ -6,7 +6,7 @@ export const pushConfigured = () => !!(process.env.VAPID_PUBLIC_KEY && process.e
 let ready = false;
 function init() {
   if (ready || !pushConfigured()) return;
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:contact@thetrogon.com', process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:thetrogonteam@gmail.com', process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
   ready = true;
 }
 export async function pushToAll(payload: { title: string; body: string; url: string }) {

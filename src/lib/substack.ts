@@ -155,18 +155,4 @@ export async function importOnePost(opts: { token: string; id: string; section: 
   return { updated: !!existing, media: [...cache.values()].filter(isOwnMedia).length, warnings: log };
 }
 
-export async function importSubscribers(token: string) {
-  const { emails } = await loadUpload(token);
-  let added = 0;
-  for (let i = 0; i < emails.length; i += 500) {
-    const chunk = emails.slice(i, i + 500).map(e => ({ email: (e.email || '').trim().toLowerCase(), pref: e.email_disabled === 'true' ? 'none' : 'all', created: e.created_at || null, tok: crypto.randomBytes(18).toString('base64url') })).filter(e => e.email.includes('@'));
-    if (!chunk.length) continue;
-    const r = await q(`INSERT INTO users (email, unsubscribe_token, source, email_pref, created_at)
-      SELECT x.email, x.tok, 'substack', x.pref, COALESCE(x.created::timestamptz, now())
-      FROM jsonb_to_recordset($1::jsonb) AS x(email text, pref text, created text, tok text)
-      ON CONFLICT (email) DO NOTHING RETURNING id`, [JSON.stringify(chunk)]);
-    added += r.length;
-  }
-  return { added };
-}
 export const finishImport = (token: string) => q(`DELETE FROM import_uploads WHERE token=$1`, [token]);

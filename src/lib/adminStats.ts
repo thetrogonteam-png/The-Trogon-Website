@@ -16,10 +16,10 @@ export async function dailyViews(days = 30, postId?: number) {
     FROM generate_series(CURRENT_DATE - ($1::int - 1), CURRENT_DATE, interval '1 day') d
     LEFT JOIN (SELECT day, count(*) n FROM events WHERE kind='view' ${postId ? 'AND post_id=$2' : ''} GROUP BY day) v ON v.day = d::date ORDER BY d`, postId ? [days, postId] : [days]);
 }
-export async function dailySubs(days = 90) {
+export async function dailySubs(days = 30) {
   return q<{ day: string; total: number }>(`SELECT to_char(d, 'YYYY-MM-DD') AS day,
     (SELECT count(*)::int FROM users WHERE role='reader' AND created_at < d + interval '1 day') AS total
-    FROM generate_series(CURRENT_DATE - ($1::int - 1), CURRENT_DATE, interval '7 day') d ORDER BY d`, [days]);
+    FROM generate_series(CURRENT_DATE - ($1::int - 1), CURRENT_DATE, interval '1 day') d ORDER BY d`, [days]);
 }
 export async function topPosts(days = 30, n = 10) {
   return q<{ id: number; slug: string; title: string; published_at: string; views: number; reads: number }>(`SELECT p.id, p.slug, p.title, p.published_at,

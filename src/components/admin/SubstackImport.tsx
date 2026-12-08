@@ -11,7 +11,6 @@ export function SubstackImport({ sections }: { sections: { slug: string; name: s
   const [err, setErr] = useState<string | null>(null);
   const [pv, setPv] = useState<Preview | null>(null);
   const [rows, setRows] = useState<(P & { include: boolean })[]>([]);
-  const [subs, setSubs] = useState(true);
   const [media, setMedia] = useState(true);
   const [res, setRes] = useState<Result | null>(null);
 
@@ -40,7 +39,6 @@ export function SubstackImport({ sections }: { sections: { slug: string; name: s
         if (j.updated) out.updated++; else out.imported++;
         out.mediaDownloaded += j.media; out.warnings.push(...j.warnings);
       }
-      if (subs) { setBusy('Adding subscribers…'); out.subsAdded = (await call({ action: 'subscribers' })).added; }
       await call({ action: 'finish' });
       setRes(out); setPv(null);
     } catch (e: any) {
@@ -50,9 +48,9 @@ export function SubstackImport({ sections }: { sections: { slug: string; name: s
 
   if (res) return (
     <div className="notice">
-      <strong>Done.</strong> {res.imported} posts imported{res.updated ? `, ${res.updated} updated` : ''}, {res.subsAdded.toLocaleString()} subscribers added, {res.mediaDownloaded} images/PDFs saved to your server.
+      <strong>Done.</strong> {res.imported} posts imported{res.updated ? `, ${res.updated} updated` : ''}, {res.mediaDownloaded} images/PDFs copied to your storage.
       {res.warnings.length > 0 && <details style={{ marginTop: 8 }}><summary>{res.warnings.length} note(s)</summary><ul>{res.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
-      <div style={{ marginTop: 10, display: 'flex', gap: 8 }}><Link className="abtn primary" href="/admin/posts">See posts</Link><Link className="abtn" href="/admin/subscribers?f=substack">See subscribers</Link></div>
+      <div style={{ marginTop: 10, display: 'flex', gap: 8 }}><Link className="abtn primary" href="/admin/posts">See posts</Link></div>
     </div>);
 
   return (<>
@@ -75,7 +73,6 @@ export function SubstackImport({ sections }: { sections: { slug: string; name: s
             </tr>))}</tbody>
         </table>
       </div>
-      <label className="check"><input type="checkbox" checked={subs} onChange={e => setSubs(e.target.checked)} /><span>Import {pv.subscribers.toLocaleString()} subscribers{pv.unsubscribed ? ` (${pv.unsubscribed} who turned off emails on Substack stay unsubscribed)` : ''}</span></label>
       <label className="check"><input type="checkbox" checked={media} onChange={e => setMedia(e.target.checked)} /><span>Copy images and PDFs onto your server (recommended, so nothing breaks if you close Substack)</span></label>
       <div style={{ display: 'flex', gap: 8 }}><button className="abtn primary" onClick={run} disabled={!rows.some(r => r.include)}>Import {rows.filter(r => r.include).length} posts</button><button className="abtn" onClick={() => setPv(null)}>Cancel</button></div>
     </>)}

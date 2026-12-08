@@ -1,8 +1,8 @@
 import Link from 'next/link';
+import { LocalTime } from '@/components/LocalTime';
 import { Header } from '@/components/Header';
 import { latestBriefs, countBriefs, briefHtml } from '@/lib/briefs';
 import { getSettings } from '@/lib/settings';
-import { fmtDate, fmtTime } from '@/lib/util';
 import { Tracker } from '@/components/client';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,7 @@ export default async function Briefs({ searchParams }: { searchParams: Promise<{
       {!briefs.length && <div className="empty">No briefs yet.</div>}
       {briefs.map(b => (
         <article key={b.id} style={{ padding: '6px 0 22px', borderBottom: '1px solid var(--rule)', marginBottom: 20 }}>
-          <p className="kicker">{fmtDate(b.published_at)} · {fmtTime(b.published_at)}</p>
+          <p className="kicker"><LocalTime iso={b.published_at} /> · <LocalTime iso={b.published_at} f="time" /></p>
           <h2 className="hed hed-l" style={{ marginBottom: 10 }}><Link href={`/briefs/${b.id}`}>{b.title}</Link></h2>
           <div className="prose brief-body" style={{ fontSize: 17 }} dangerouslySetInnerHTML={{ __html: briefHtml(b.body) }} />
         </article>

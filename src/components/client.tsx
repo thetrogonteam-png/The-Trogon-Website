@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useState, useTransition } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { subscribe, toggleSave, toggleFollow, addComment, deleteComment, type FormState } from '@/app/actions';
+import { signUp, toggleSave, toggleFollow, addComment, deleteComment, type FormState } from '@/app/actions';
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(false);
@@ -115,23 +115,26 @@ function Submit({ children, className = 'btn' }: { children: React.ReactNode; cl
   return <button className={className} disabled={pending}>{pending ? 'One moment…' : children}</button>;
 }
 
-/** Email box used by the account wall, the home page band and /signup. */
-export function SubscribeForm({ next, compact, withName }: { next: string; compact?: boolean; withName?: boolean }) {
-  const [state, action] = useActionState<FormState, FormData>(subscribe, undefined);
-  if (state?.ok) return <div className="notice" role="status">{state.message}</div>;
+/** Sign-up form: the full page, the box under locked articles, and the home page band. */
+export function SignupForm({ next, compact, withName }: { next: string; compact?: boolean; withName?: boolean }) {
+  const [state, action] = useActionState<FormState, FormData>(signUp, undefined);
+  const [show, setShow] = useState(false);
+  const id = compact ? 'w' : 'p';
   return (
-    <form action={action} className={compact ? 'wall-form' : undefined}>
+    <form action={action} className={compact ? 'wall-form' : undefined} noValidate={false}>
       <input type="hidden" name="next" value={next} />
-      {state?.error && <div className="notice err" role="alert" style={compact ? { position: 'absolute', marginTop: -56 } : undefined}>{state.error}</div>}
-      {withName && <div className="form-row"><label className="lbl" htmlFor="sub-name">Name (optional)</label><input id="sub-name" className="field" name="name" autoComplete="name" /></div>}
-      {compact ? <>
-        <label className="sr-only" htmlFor="sub-email">Email address</label>
-        <input id="sub-email" className="field" type="email" name="email" required placeholder="Your email address" autoComplete="email" />
-        <Submit>Subscribe free</Submit>
-      </> : <>
-        <div className="form-row"><label className="lbl" htmlFor="sub-email">Email address</label><input id="sub-email" className="field" type="email" name="email" required autoComplete="email" /></div>
-        <Submit className="btn wide">Subscribe free</Submit>
-      </>}
+      {state?.error && <div className="notice err" role="alert" style={compact ? { gridColumn: '1 / -1', textAlign: 'left' } : undefined}>{state.error}</div>}
+      {withName && <div className="form-row"><label className="lbl" htmlFor={`su-name-${id}`}>Name <span style={{ fontWeight: 400, color: 'var(--muted)' }}>(optional)</span></label><input id={`su-name-${id}`} className="field" name="name" autoComplete="name" /></div>}
+      <div className={compact ? undefined : 'form-row'}>
+        <label className={compact ? 'sr-only' : 'lbl'} htmlFor={`su-email-${id}`}>Email address</label>
+        <input id={`su-email-${id}`} className="field" type="email" name="email" required autoComplete="email" placeholder={compact ? 'Email address' : undefined} />
+      </div>
+      <div className={compact ? 'pw-wrap' : 'form-row pw-wrap'}>
+        <label className={compact ? 'sr-only' : 'lbl'} htmlFor={`su-pw-${id}`}>Password (8+ characters)</label>
+        <input id={`su-pw-${id}`} className="field" type={show ? 'text' : 'password'} name="password" required minLength={8} autoComplete="new-password" placeholder={compact ? 'Choose a password' : undefined} />
+        <button type="button" className="pw-show" onClick={() => setShow(v => !v)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? 'Hide' : 'Show'}</button>
+      </div>
+      <Submit className={compact ? 'btn' : 'btn wide'}>Sign up</Submit>
     </form>
   );
 }

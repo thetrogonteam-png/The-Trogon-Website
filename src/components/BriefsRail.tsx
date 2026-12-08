@@ -1,7 +1,7 @@
 import Link from 'next/link';
+import { LocalTime } from '@/components/LocalTime';
 import { latestBriefs, briefHtml } from '@/lib/briefs';
 import { getSettings } from '@/lib/settings';
-import { fmtShort, fmtTime, timeAgo } from '@/lib/util';
 
 export async function BriefsRail() {
   const [briefs, s] = await Promise.all([latestBriefs(7), getSettings()]);
@@ -15,7 +15,7 @@ export async function BriefsRail() {
       {!first && <p className="fine">Briefs will appear here as they're published.</p>}
       {first && (
         <div className="brief-latest">
-          <time dateTime={new Date(first.published_at).toISOString()}>{timeAgo(first.published_at)} · {fmtTime(first.published_at)}</time>
+          <span className="brief-when"><LocalTime iso={first.published_at} f="ago" /> · <LocalTime iso={first.published_at} f="time" /></span>
           <h3><Link href={`/briefs/${first.id}`}>{first.title}</Link></h3>
           <div className={`brief-body ${first.body.length > 900 ? 'clip' : ''}`} dangerouslySetInnerHTML={{ __html: briefHtml(first.body) }} />
           {first.body.length > 900 && <p className="sans" style={{ fontSize: 13, margin: '0 0 10px' }}><Link href={`/briefs/${first.id}`} style={{ color: 'var(--teal)', fontWeight: 600 }}>Read the full brief</Link></p>}
@@ -23,7 +23,7 @@ export async function BriefsRail() {
       )}
       {rest.map(b => (
         <Link key={b.id} href={`/briefs/${b.id}`} className="brief-item">
-          <time dateTime={new Date(b.published_at).toISOString()}>{fmtShort(b.published_at)}, {fmtTime(b.published_at)}</time>
+          <span className="brief-when"><LocalTime iso={b.published_at} f="shorttime" /></span>
           <span>{b.title}</span>
         </Link>
       ))}

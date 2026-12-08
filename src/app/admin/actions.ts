@@ -64,6 +64,13 @@ export async function addSubscribers(fd: FormData) {
   redirect(`/admin/subscribers?added=${emails.length}`);
 }
 
+export async function deleteImportedSubscribers() {
+  await guard();
+  await q(`DELETE FROM users WHERE source='substack' AND role<>'admin'`);
+  revalidatePath('/admin/subscribers');
+  redirect('/admin/subscribers');
+}
+
 /* Comments */
 export async function adminDeleteComment(id: number) {
   await guard();
@@ -78,8 +85,7 @@ export async function saveBrief(fd: FormData) {
   const title = String(fd.get('title') || '').trim().slice(0, 200);
   const body = String(fd.get('body') || '').trim();
   const when = String(fd.get('published_at') || '');
-  // datetime-local is Israel time; convert to a real timestamp
-  const at = when ? await one<{ t: string }>(`SELECT ($1::timestamp AT TIME ZONE 'Asia/Jerusalem') t`, [when]) : null;
+  const at = when && !isNaN(Date.parse(when)) ? { t: new Date(when).toISOString() } : null; // exact time from your browser
   if (!title || !body) redirect('/admin/briefs?e=1');
   if (id) await q(`UPDATE briefs SET title=$2, body=$3, published_at=COALESCE($4, published_at) WHERE id=$1`, [id, title, body, at?.t || null]);
   else await q(`INSERT INTO briefs (title, body, published_at) VALUES ($1,$2,COALESCE($3, now()))`, [title, body, at?.t || null]);

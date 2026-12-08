@@ -9,7 +9,7 @@ export type Settings = {
 };
 const DEFAULTS: Settings = {
   whatsappUrl: 'https://www.whatsapp.com/channel/0029Vb7qazX3wtb1k870zu26',
-  contactEmail: 'contact@thetrogon.com',
+  contactEmail: 'thetrogonteam@gmail.com',
   paidPlansEnabled: false,
   briefsTitle: 'Middle East Briefs',
 };

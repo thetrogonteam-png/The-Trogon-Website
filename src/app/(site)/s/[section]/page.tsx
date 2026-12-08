@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { LocalTime } from '@/components/LocalTime';
 import Link from 'next/link';
 import { isOwnMedia } from '@/lib/storage';
 import { notFound } from 'next/navigation';
@@ -9,7 +10,6 @@ import { latest, countPublished, lockedSet } from '@/lib/posts';
 import { currentUser } from '@/lib/auth';
 import { sectionBySlug } from '@/lib/config';
 import { one } from '@/lib/db';
-import { fmtDate } from '@/lib/util';
 
 export const dynamic = 'force-dynamic';
 const PER = 20;
@@ -43,7 +43,7 @@ export default async function SectionPage({ params, searchParams }: P) {
       )}
       {(page === 1 ? rest.slice(3) : posts).map(p => (
         <div className="list-row" key={p.id}>
-          <div className="date">{fmtDate(p.published_at)}</div>
+          <div className="date"><LocalTime iso={p.published_at} /></div>
           <Story p={p} size="m" kicker={false} date={false} locked={locked.has(p.id)} />
           {p.thumb ? <Link className="thumb" href={`/a/${p.slug}`} tabIndex={-1} aria-hidden="true"><img src={isOwnMedia(p.thumb) ? p.thumb.replace(/\.webp$/, '-800.webp') : p.thumb} alt="" loading="lazy" /></Link> : <span />}
         </div>

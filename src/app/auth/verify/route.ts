@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { consumeLoginToken, createSession, safeNext } from '@/lib/auth';
 import { one } from '@/lib/db';
-import { SITE } from '@/lib/config';
 
 // Magic sign-in links land here. Email scanners sometimes "click" links; tokens are single-use, so a
 // scanner could burn one. We therefore show a confirm button (GET) and only sign in on POST.
@@ -18,10 +17,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const fd = await req.formData();
   const tok = await consumeLoginToken(String(fd.get('t') || ''), 'login');
-  if (!tok) return NextResponse.redirect(`${SITE.url}/login?e=link`, 303);
+  if (!tok) return NextResponse.redirect(new URL('/login?e=link', req.url), 303);
   const u = await one<{ id: number; role: string; banned: boolean }>(`SELECT id, role, banned FROM users WHERE email=$1`, [tok.email]);
-  if (!u || u.banned) return NextResponse.redirect(`${SITE.url}/login?e=link`, 303);
+  if (!u || u.banned) return NextResponse.redirect(new URL('/login?e=link', req.url), 303);
   await createSession(u.id, { verified: true });
   const next = safeNext(tok.next_path, u.role === 'admin' ? '/admin' : '/');
-  return NextResponse.redirect(`${SITE.url}${next}`, 303);
+  return NextResponse.redirect(new URL(next, req.url), 303);
 }

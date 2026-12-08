@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Header } from '@/components/Header';
 import { Story } from '@/components/Story';
-import { Tracker, SubscribeForm } from '@/components/client';
+import { Tracker, SignupForm } from '@/components/client';
 import { BriefsRail } from '@/components/BriefsRail';
 import { latest, lockedSet, popular } from '@/lib/posts';
 import { currentUser } from '@/lib/auth';
@@ -43,8 +43,8 @@ export default async function Home() {
       {!user && (
         <section className="cta-band" aria-label="Subscribe">
           <img src="/brand/mark.png" alt="" />
-          <div><h2>Read the full archive, free</h2><p>Subscribe with your email to read every article and get new analysis in your inbox.</p></div>
-          <SubscribeForm next="/" compact />
+          <div><h2>Read the full archive, free</h2><p>Sign up to read every article and get new analysis in your inbox.</p></div>
+          <SignupForm next="/" compact />
         </section>
       )}
 

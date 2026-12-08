@@ -16,14 +16,12 @@ export async function Footer() {
             <span className="logo"><img className="light" src="/brand/logo.png" alt="The Trogon" /><img className="dark" src="/brand/logo-dark.png" alt="" aria-hidden="true" /></span>
             <p style={{ margin: 0, maxWidth: 320 }}>Independent analysis of Israel, the Middle East and the powers that shape it.</p>
           </div>
-          <div><h3>Sections</h3><ul>{SECTIONS.map(x => <li key={x.slug}><Link href={`/s/${x.slug}`}>{x.name}</Link></li>)}</ul></div>
+          <div><h3>Sections</h3><ul>{SECTIONS.map(x => <li key={x.slug}><Link href={`/s/${x.slug}`}>{x.name}</Link></li>)}<li><Link href="/archive">Archive</Link></li></ul></div>
           <div><h3>The Trogon</h3><ul>{pages.map(p => <li key={p.slug}><Link href={`/p/${p.slug}`}>{p.title}</Link></li>)}</ul></div>
           <div><h3>Follow</h3><ul>
-            <li><Link href="/signup">Subscribe by email</Link></li>
+            <li><Link href="/signup">Sign up</Link></li>
             <li><Link href="/briefs">Middle East Briefs</Link></li>
             {s.whatsappUrl && <li><a href={s.whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp channel</a></li>}
-            <li><a href="/rss.xml">RSS feed</a></li>
-            <li><Link href="/archive">Archive</Link></li>
           </ul></div>
         </div>
         <div className="foot-bottom"><span>© {new Date().getFullYear()} The Trogon. All rights reserved.</span><a href={`mailto:${s.contactEmail}`}>{s.contactEmail}</a></div>

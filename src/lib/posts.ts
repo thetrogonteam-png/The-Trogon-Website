@@ -94,7 +94,7 @@ export async function lockedSet(posts: { id: number; section: string }[], user: 
 }
 
 /* ---------- Search ---------- */
-export async function search(opts: { q: string; section?: string; since?: string; sort?: 'relevance' | 'newest'; limit?: number; offset?: number }) {
+export async function search(opts: { q: string; section?: string; since?: string; sort?: 'relevance' | 'newest'; limit?: number; offset?: number; marks?: boolean }) {
   const params: unknown[] = [];
   const where = [`status='published'`];
   let rank = '0';
@@ -109,7 +109,7 @@ export async function search(opts: { q: string; section?: string; since?: string
   const order = opts.sort === 'newest' || !opts.q.trim() ? 'published_at DESC' : `${rank} DESC, published_at DESC`;
   params.push(opts.limit ?? 20, opts.offset ?? 0);
   const snippet = opts.q.trim()
-    ? `ts_headline('english', regexp_replace(content_html, '<[^>]+>', ' ', 'g'), websearch_to_tsquery('english', $1), 'MaxWords=35,MinWords=18,StartSel=<mark>,StopSel=</mark>') AS snippet`
+    ? `ts_headline('english', regexp_replace(regexp_replace(content_html, '</?(strong|em|b|i|u|s|a|span|mark|sub)(\\s[^>]*)?>', '', 'g'), '<[^>]+>', ' ', 'g'), websearch_to_tsquery('english', $1), 'MaxWords=24,MinWords=12,StartSel="\u0001",StopSel="\u0002"') AS snippet`
     : `'' AS snippet`;
   const rows = await q<PostTeaser & { snippet: string; total: string }>(
     `SELECT ${TEASER}, ${snippet}, count(*) OVER() AS total FROM posts WHERE ${where.join(' AND ')}

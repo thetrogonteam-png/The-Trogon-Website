@@ -3,6 +3,9 @@ const nextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ['sharp', 'pg', 'web-push', 'mammoth', 'jszip'],
   experimental: { serverActions: { bodySizeLimit: '25mb' } },
+  async redirects() {
+    return [{ source: '/search', destination: '/', permanent: false }, { source: '/p/editorial-standards', destination: '/p/about', permanent: true }, { source: '/p/corrections', destination: '/p/about', permanent: true }];
+  },
   async headers() {
     return [{
       source: '/:path*',

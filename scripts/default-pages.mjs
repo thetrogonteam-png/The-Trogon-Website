@@ -1,6 +1,6 @@
 // First-run drafts of the site's standing pages. Edit them any time from Dashboard → Pages.
 // These are drafts, not legal advice: review them (ideally with a lawyer) before launch.
-const CONTACT = 'contact@thetrogon.com';
+const CONTACT = 'thetrogonteam@gmail.com';
 
 export const DEFAULT_PAGES = [
   {
@@ -15,34 +15,7 @@ export const DEFAULT_PAGES = [
 <p>Tips, corrections and questions: <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>`,
   },
   {
-    slug: 'editorial-standards', title: 'Editorial Standards', sort: 2,
-    html: `<p>The Trogon's credibility depends on readers being able to trust what we publish. These are the standards we hold ourselves to.</p>
-<h2>Accuracy</h2>
-<p>We verify facts before publishing and prefer primary sources: official statements, documents, data and on-the-record reporting. When we rely on another outlet's reporting, we say so and link to it.</p>
-<h2>Analysis and opinion</h2>
-<p>Most of what we publish is analysis: an argued interpretation of events, grounded in facts. We keep the line between what is known and what we infer clear, and we present the strongest version of views we disagree with.</p>
-<h2>Independence</h2>
-<p>The Trogon is independent. No government, party, company or donor reviews or approves our work before publication. If that ever changes for a specific piece, we will disclose it in that piece.</p>
-<h2>Sources</h2>
-<p>We do not invent quotes, composite characters or events. Anonymous sourcing is used only when there is no other way to report something important, and we explain why the source was granted anonymity.</p>
-<h2>Images</h2>
-<p>Photographs are not altered beyond standard adjustments such as cropping, exposure and color. Illustrations and maps are labeled as such.</p>
-<h2>Corrections</h2>
-<p>When we get something wrong, we fix it and say so. See our <a href="/p/corrections">Corrections Policy</a>.</p>`,
-  },
-  {
-    slug: 'corrections', title: 'Corrections Policy', sort: 3,
-    html: `<p>We correct errors of fact promptly and transparently.</p>
-<h2>How corrections work</h2>
-<ul><li><p>Factual errors are corrected in the article, with a note at the end explaining what was changed and when.</p></li>
-<li><p>Significant errors that change the meaning of a piece are noted at the top of the article.</p></li>
-<li><p>Typos, broken links and minor style fixes are corrected without a note.</p></li></ul>
-<p>We do not quietly delete articles to hide mistakes. If an article is withdrawn, we leave a note explaining why.</p>
-<h2>Reporting an error</h2>
-<p>Email <a href="mailto:${CONTACT}">${CONTACT}</a> with the article's title, what you believe is wrong, and a source if you have one. We read every message.</p>`,
-  },
-  {
-    slug: 'privacy', title: 'Privacy Policy', sort: 4,
+    slug: 'privacy', title: 'Privacy Policy', sort: 2,
     html: `<p><em>Last updated: see the date at the bottom of this page.</em></p>
 <p>This policy explains what information The Trogon ("we") collects when you use thetrogon.com, and what we do with it. The short version: we collect as little as we can, we never sell your data, and you can delete your account at any time.</p>
 <h2>What we collect</h2>
@@ -62,7 +35,7 @@ export const DEFAULT_PAGES = [
 <p>Questions about privacy: <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>`,
   },
   {
-    slug: 'terms', title: 'Terms of Use', sort: 5,
+    slug: 'terms', title: 'Terms of Use', sort: 3,
     html: `<p>By using thetrogon.com you agree to these terms.</p>
 <h2>Our content</h2>
 <p>Articles, images, briefs and other material on The Trogon are protected by copyright. You may read them, share links to them and quote short excerpts with attribution and a link. You may not republish full articles, or use them commercially, without written permission.</p>
