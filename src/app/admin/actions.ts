@@ -1,0 +1,127 @@
+'use server';
+import crypto from 'node:crypto';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { q, one } from '@/lib/db';
+import { adminOrNull } from '@/lib/auth';
+import { invalidateFree } from '@/lib/posts';
+import { setSettings } from '@/lib/settings';
+import { sendPostEmail } from '@/lib/newsletter';
+
+async function guard() { const a = await adminOrNull(); if (!a) throw new Error('Not allowed'); return a; }
+
+export async function togglePin(id: number) {
+  await guard();
+  const p = await one<{ pinned: boolean }>(`SELECT pinned FROM posts WHERE id=$1`, [id]);
+  await q(`UPDATE posts SET pinned=false WHERE pinned`);
+  if (p && !p.pinned) await q(`UPDATE posts SET pinned=true WHERE id=$1`, [id]);
+  revalidatePath('/admin/posts'); revalidatePath('/');
+}
+export async function deletePost(id: number) {
+  await guard();
+  await q(`DELETE FROM posts WHERE id=$1`, [id]);
+  invalidateFree(); revalidatePath('/admin/posts');
+}
+export async function unpublishPost(id: number) {
+  await guard();
+  await q(`UPDATE posts SET status='draft', pinned=false, updated_at=now() WHERE id=$1`, [id]);
+  invalidateFree(); revalidatePath('/admin/posts');
+}
+export async function duplicatePost(id: number) {
+  await guard();
+  const r = await one<{ id: number }>(`INSERT INTO posts (slug, title, subtitle, section, content_json, content_html, cover_image, cover_caption)
+    SELECT 'draft-' || substr(md5(random()::text), 1, 10), title || ' (copy)', subtitle, section, content_json, content_html, cover_image, cover_caption FROM posts WHERE id=$1 RETURNING id`, [id]);
+  if (r) redirect(`/admin/posts/${r.id}`);
+}
+export async function sendTestEmail(id: number) {
+  const a = await guard();
+  await sendPostEmail(id, { testTo: a.email });
+  return { ok: true, to: a.email };
+}
+
+/* Subscribers */
+export async function setBanned(userId: number, banned: boolean) {
+  await guard();
+  await q(`UPDATE users SET banned=$2 WHERE id=$1 AND role<>'admin'`, [userId, banned]);
+  if (banned) await q(`DELETE FROM sessions WHERE user_id=$1`, [userId]);
+  revalidatePath('/admin/subscribers'); revalidatePath('/admin/comments');
+}
+export async function setComp(userId: number, comp: boolean) {
+  await guard();
+  await q(`UPDATE users SET plan=$2 WHERE id=$1 AND role<>'admin'`, [userId, comp ? 'comp' : 'free']);
+  revalidatePath('/admin/subscribers');
+}
+export async function removeSubscriber(userId: number) {
+  await guard();
+  await q(`DELETE FROM users WHERE id=$1 AND role<>'admin'`, [userId]);
+  revalidatePath('/admin/subscribers');
+}
+export async function addSubscribers(fd: FormData) {
+  await guard();
+  const emails = String(fd.get('emails') || '').split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e));
+  for (const e of emails) await q(`INSERT INTO users (email, unsubscribe_token, source) VALUES ($1,$2,'manual') ON CONFLICT (email) DO NOTHING`, [e, crypto.randomBytes(18).toString('base64url')]);
+  revalidatePath('/admin/subscribers');
+  redirect(`/admin/subscribers?added=${emails.length}`);
+}
+
+/* Comments */
+export async function adminDeleteComment(id: number) {
+  await guard();
+  await q(`UPDATE comments SET deleted_at=now() WHERE id=$1`, [id]);
+  revalidatePath('/admin/comments');
+}
+
+/* Briefs */
+export async function saveBrief(fd: FormData) {
+  await guard();
+  const id = Number(fd.get('id')) || null;
+  const title = String(fd.get('title') || '').trim().slice(0, 200);
+  const body = String(fd.get('body') || '').trim();
+  const when = String(fd.get('published_at') || '');
+  // datetime-local is Israel time; convert to a real timestamp
+  const at = when ? await one<{ t: string }>(`SELECT ($1::timestamp AT TIME ZONE 'Asia/Jerusalem') t`, [when]) : null;
+  if (!title || !body) redirect('/admin/briefs?e=1');
+  if (id) await q(`UPDATE briefs SET title=$2, body=$3, published_at=COALESCE($4, published_at) WHERE id=$1`, [id, title, body, at?.t || null]);
+  else await q(`INSERT INTO briefs (title, body, published_at) VALUES ($1,$2,COALESCE($3, now()))`, [title, body, at?.t || null]);
+  revalidatePath('/admin/briefs'); revalidatePath('/');
+  redirect('/admin/briefs?saved=1');
+}
+export async function deleteBrief(id: number) {
+  await guard();
+  await q(`DELETE FROM briefs WHERE id=$1`, [id]);
+  revalidatePath('/admin/briefs');
+}
+
+/* Settings */
+export async function saveSettings(fd: FormData) {
+  await guard();
+  await setSettings({
+    whatsappUrl: String(fd.get('whatsappUrl') || '').trim(),
+    contactEmail: String(fd.get('contactEmail') || '').trim(),
+    briefsTitle: String(fd.get('briefsTitle') || '').trim() || 'Middle East Briefs',
+    paidPlansEnabled: fd.get('paidPlansEnabled') === 'on',
+  });
+  invalidateFree();
+  redirect('/admin/settings?saved=1');
+}
+export async function newBriefKey() {
+  await guard();
+  const key = 'trg_' + crypto.randomBytes(24).toString('base64url');
+  await q(`INSERT INTO settings (key, value) VALUES ('briefApiKey', $1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify(key)]);
+  revalidatePath('/admin/settings');
+}
+
+/* Pages */
+export async function createPage(fd: FormData) {
+  await guard();
+  const title = String(fd.get('title') || '').trim();
+  if (!title) redirect('/admin/pages');
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'page';
+  await q(`INSERT INTO pages (slug, title, sort) VALUES ($1,$2,99) ON CONFLICT (slug) DO NOTHING`, [slug, title]);
+  redirect(`/admin/pages/${slug}`);
+}
+export async function deletePage(slug: string) {
+  await guard();
+  await q(`DELETE FROM pages WHERE slug=$1`, [slug]);
+  revalidatePath('/admin/pages');
+}

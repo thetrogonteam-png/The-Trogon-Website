@@ -1,0 +1,115 @@
+import 'server-only';
+import { q, one } from './db';
+import { SITE, sectionBySlug } from './config';
+import type { User } from './auth';
+
+export type PostTeaser = {
+  id: number; slug: string; title: string; subtitle: string; section: string; thumb: string | null;
+  published_at: string; pinned: boolean; head: string; cover_caption?: string | null;
+};
+export type Post = PostTeaser & {
+  content_html: string; content_json: any; cover_image: string | null; cover_caption: string | null;
+  status: 'draft' | 'scheduled' | 'published'; scheduled_at: string | null; updated_at: string; created_at: string;
+  seo_title: string | null; seo_description: string | null; social_image: string | null;
+  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; source_id: string | null;
+};
+
+const teaser = (a = '') => `${a}id, ${a}slug, ${a}title, ${a}subtitle, ${a}section, ${a}published_at, ${a}pinned, ${a}cover_caption,
+  COALESCE(${a}cover_image, substring(${a}content_html from '<img[^>]*src="([^"]+)"')) AS thumb,
+  left(${a}content_html, 1500) AS head`;
+const TEASER = teaser();
+
+let lastPromote = 0;
+/** Publishes scheduled posts whose time has come. Cheap, throttled; the background worker also does this. */
+export async function promoteDue(force = false) {
+  if (!force && Date.now() - lastPromote < 20_000) return [];
+  lastPromote = Date.now();
+  return q<{ id: number }>(`UPDATE posts SET status='published', published_at=scheduled_at, updated_at=now()
+    WHERE status='scheduled' AND scheduled_at <= now() RETURNING id`);
+}
+
+export async function latest(limit = 30, offset = 0, section?: string) {
+  await promoteDue();
+  return q<PostTeaser>(`SELECT ${TEASER} FROM posts WHERE status='published' ${section ? 'AND section=$3' : ''}
+    ORDER BY published_at DESC LIMIT $1 OFFSET $2`, section ? [limit, offset, section] : [limit, offset]);
+}
+export async function countPublished(section?: string) {
+  const r = await one<{ n: string }>(`SELECT count(*) n FROM posts WHERE status='published' ${section ? 'AND section=$1' : ''}`, section ? [section] : []);
+  return Number(r?.n || 0);
+}
+export async function lead() {
+  await promoteDue();
+  return one<PostTeaser>(`SELECT ${TEASER} FROM posts WHERE status='published' ORDER BY pinned DESC, published_at DESC LIMIT 1`);
+}
+export async function bySlug(slug: string) {
+  await promoteDue();
+  return one<Post>(`SELECT *, COALESCE(cover_image, substring(content_html from '<img[^>]*src="([^"]+)"')) AS thumb, '' AS head FROM posts WHERE slug=$1`, [slug]);
+}
+export async function related(p: { id: number; section: string }, n = 4) {
+  return q<PostTeaser>(`SELECT ${TEASER} FROM posts WHERE status='published' AND id<>$1
+    ORDER BY (section=$2) DESC, published_at DESC LIMIT $3`, [p.id, p.section, n]);
+}
+export async function popular(days = 14, n = 5) {
+  return q<PostTeaser & { views: number }>(`SELECT ${teaser('p.')}, v.views FROM posts p
+    JOIN (SELECT post_id, count(*)::int views FROM events WHERE kind='view' AND day > CURRENT_DATE - $1::int GROUP BY post_id) v ON v.post_id=p.id
+    WHERE p.status='published' ORDER BY v.views DESC LIMIT $2`, [days, n]).catch(() => []);
+}
+
+/* ---------- The account wall ---------- */
+let freeCache: { at: number; ids: Set<number> } | null = null;
+/** The three newest articles (Announcements excluded) are open to everyone. */
+export async function freeIds() {
+  if (freeCache && Date.now() - freeCache.at < 15_000) return freeCache.ids;
+  const rows = await q<{ id: number }>(`SELECT id FROM posts WHERE status='published' AND section <> 'announcements'
+    ORDER BY published_at DESC LIMIT $1`, [SITE.freeLatestCount]);
+  freeCache = { at: Date.now(), ids: new Set(rows.map(r => r.id)) };
+  return freeCache.ids;
+}
+export function invalidateFree() { freeCache = null; }
+
+export type Access = { open: boolean; reason: 'free-latest' | 'always-free' | 'subscriber' | 'admin' | 'needs-account' | 'needs-paid' };
+export async function access(post: Pick<Post, 'id' | 'section' | 'paid_only' | 'status'>, user: User | null, paidEnabled = false): Promise<Access> {
+  if (user?.role === 'admin') return { open: true, reason: 'admin' };
+  if (post.paid_only && paidEnabled) {
+    return user && (user.plan === 'paid' || user.plan === 'comp') ? { open: true, reason: 'subscriber' } : { open: false, reason: 'needs-paid' };
+  }
+  if (sectionBySlug(post.section)?.alwaysFree) return { open: true, reason: 'always-free' };
+  if ((await freeIds()).has(post.id)) return { open: true, reason: 'free-latest' };
+  if (user) return { open: true, reason: 'subscriber' };
+  return { open: false, reason: 'needs-account' };
+}
+/** Which teaser ids are locked for this reader (for the small lock label on cards). */
+export async function lockedSet(posts: { id: number; section: string }[], user: User | null) {
+  if (user) return new Set<number>();
+  const free = await freeIds();
+  return new Set(posts.filter(p => !free.has(p.id) && !sectionBySlug(p.section)?.alwaysFree).map(p => p.id));
+}
+
+/* ---------- Search ---------- */
+export async function search(opts: { q: string; section?: string; since?: string; sort?: 'relevance' | 'newest'; limit?: number; offset?: number }) {
+  const params: unknown[] = [];
+  const where = [`status='published'`];
+  let rank = '0';
+  if (opts.q.trim()) {
+    params.push(opts.q.trim());
+    where.push(`search @@ websearch_to_tsquery('english', $${params.length})`);
+    rank = `ts_rank(search, websearch_to_tsquery('english', $${params.length}))`;
+  }
+  if (opts.section) { params.push(opts.section); where.push(`section=$${params.length}`); }
+  const sinceDays = { week: 7, month: 31, year: 366 }[opts.since || ''];
+  if (sinceDays) where.push(`published_at > now() - interval '${sinceDays} days'`);
+  const order = opts.sort === 'newest' || !opts.q.trim() ? 'published_at DESC' : `${rank} DESC, published_at DESC`;
+  params.push(opts.limit ?? 20, opts.offset ?? 0);
+  const snippet = opts.q.trim()
+    ? `ts_headline('english', regexp_replace(content_html, '<[^>]+>', ' ', 'g'), websearch_to_tsquery('english', $1), 'MaxWords=35,MinWords=18,StartSel=<mark>,StopSel=</mark>') AS snippet`
+    : `'' AS snippet`;
+  const rows = await q<PostTeaser & { snippet: string; total: string }>(
+    `SELECT ${TEASER}, ${snippet}, count(*) OVER() AS total FROM posts WHERE ${where.join(' AND ')}
+     ORDER BY ${order} LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  return { rows, total: Number(rows[0]?.total || 0) };
+}
+
+export async function archiveIndex() {
+  return q<{ id: number; slug: string; title: string; section: string; published_at: string }>(
+    `SELECT id, slug, title, section, published_at FROM posts WHERE status='published' ORDER BY published_at DESC`);
+}
