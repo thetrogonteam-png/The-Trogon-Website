@@ -6,6 +6,7 @@ import { renderArticle } from './render';
 import { emailLayout, sendBatch, type Mail } from './email';
 import { pushToAll } from './push';
 import { promoteDue } from './posts';
+import { INTRO_HTML, OUTRO_HTML } from './standing';
 
 const abs = (h: string) => h.replace(/(src|href)="\/(?!\/)/g, `$1="${SITE.url}/`);
 
@@ -38,7 +39,7 @@ export function articleEmailHtml(p: { title: string; subtitle: string; slug: str
   return abs(`${date ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border-bottom:2px solid #0e6462"><tr><td style="font:bold 14px Georgia,serif;color:#111;padding:0 0 8px 6px">${date}</td><td align="right" style="font:bold 14px Georgia,serif;color:#111;padding:0 6px 8px 0">${p.issue_number ? `Issue #${p.issue_number}` : ''}</td></tr></table>` : ''}
 <p style="font:600 13px Arial,sans-serif;color:#0e6462;margin:0 0 8px">${esc(sectionName(p.section))}</p>
 <h1 style="font:bold 32px/1.18 Merriweather,Georgia,serif;margin:0 0 10px"><a href="${url}" style="color:#000;text-decoration:none">${esc(p.title)}</a></h1>
-${p.subtitle ? `<p style="font-size:20px;line-height:1.4;color:#555;margin:0 0 22px">${esc(p.subtitle)}</p>` : ''}${cover}<div style="border-top:2px solid #0e6462;margin:16px 0 22px"></div>${body}
+${p.subtitle ? `<p style="font-size:20px;line-height:1.4;color:#555;margin:0 0 22px">${esc(p.subtitle)}</p>` : ''}${cover}<div style="border-top:2px solid #0e6462;margin:16px 0 22px"></div><p style="margin:0 0 20px;font-style:italic">${INTRO_HTML.replace(/<a /g, '<a style="color:#0e6462;font-weight:bold" ')}</p>${body}<div style="margin-top:26px">${OUTRO_HTML.map(l => `<p style="margin:0 0 12px">${l.replace(/<a /g, '<a style="color:#0e6462;font-weight:bold" ')}</p>`).join('')}</div>
 <p style="margin:30px 0 0"><a href="${url}" style="display:inline-block;background:#0e6462;color:#fff;text-decoration:none;font:600 15px Arial,sans-serif;padding:12px 22px">Read on thetrogon.com</a></p>`);
 }
 

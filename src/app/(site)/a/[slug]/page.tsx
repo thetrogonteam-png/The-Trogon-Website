@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { Story } from '@/components/Story';
 import { Comments } from '@/components/Comments';
+import { INTRO_HTML, OUTRO_HTML } from '@/lib/standing';
 import { SaveButton, ShareBar, TextSize, Tracker, SignupForm, DownloadPdf } from '@/components/client';
 import { bySlug, access, related, lockedSet } from '@/lib/posts';
 import { currentUser } from '@/lib/auth';
@@ -91,7 +92,9 @@ export default async function ArticlePage({ params, searchParams }: P) {
           </figure>
         )}
         <hr className="tr-rule" />
+        <p className="tr-intro" dangerouslySetInnerHTML={{ __html: INTRO_HTML }} />
         <div className={`prose ${acc.open ? '' : 'paywalled'}`} dangerouslySetInnerHTML={{ __html: html }} />
+        {acc.open && <div className="tr-outro">{OUTRO_HTML.map((l, i) => <p key={i} dangerouslySetInnerHTML={{ __html: l }} />)}</div>}
         {!acc.open && (
           <div className="wall">
             <div className="wall-box">
