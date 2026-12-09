@@ -5,6 +5,7 @@ import { SECTIONS } from '@/lib/config';
 import { LocalTime } from './LocalTime';
 
 type Row = { slug: string; title: string; section: string; published_at: string; locked: boolean; snippet: string };
+type BriefRow = { id: number; title: string; when: string; snippet: string };
 const Icon = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>;
 /** Renders \u0001…\u0002 highlight markers as <mark> without using innerHTML. */
 const Snip = ({ t }: { t: string }) => <>{t.split(/(\u0001[^\u0002]*\u0002)/).map((p, i) => p.startsWith('\u0001') ? <mark key={i}>{p.slice(1, -1)}</mark> : p)}</>;
@@ -18,6 +19,7 @@ export function HeaderSearch() {
   const [sort, setSort] = useState<'relevance' | 'newest'>('relevance');
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
+  const [briefs, setBriefs] = useState<BriefRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -30,12 +32,12 @@ export function HeaderSearch() {
   const params = (offset = 0) => new URLSearchParams({ q, section, since, sort, offset: String(offset) }).toString();
 
   useEffect(() => {
-    if (!ready) { setRows([]); setTotal(0); return; }
+    if (!ready) { setRows([]); setTotal(0); setBriefs([]); return; }
     const id = ++seq.current; setLoading(true);
     const t = setTimeout(async () => {
       try {
         const j = await (await fetch(`/api/search?${params()}`)).json();
-        if (id === seq.current) { setRows(j.rows); setTotal(j.total); setActive(-1); }
+        if (id === seq.current) { setRows(j.rows); setTotal(j.total); setBriefs(j.briefs || []); setActive(-1); }
       } finally { if (id === seq.current) setLoading(false); }
     }, 180);
     return () => clearTimeout(t);
@@ -49,10 +51,13 @@ export function HeaderSearch() {
 
   const more = async () => { const j = await (await fetch(`/api/search?${params(rows.length)}`)).json(); setRows(r => [...r, ...j.rows]); };
   const go = (slug: string) => { setOpen(false); setMobileOpen(false); router.push(`/a/${slug}`); };
+  const goBrief = (id: number) => { setOpen(false); setMobileOpen(false); router.push(`/briefs/${id}`); };
+  const count = rows.length + briefs.length; // keyboard moves through articles, then briefs
+  const pick = (i: number) => { if (i < rows.length) go(rows[i].slug); else if (briefs[i - rows.length]) goBrief(briefs[i - rows.length].id); };
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(rows.length - 1, a + 1)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(count - 1, a + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(-1, a - 1)); }
-    else if (e.key === 'Enter') { e.preventDefault(); const r = rows[active >= 0 ? active : 0]; if (r) go(r.slug); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (count) pick(active >= 0 ? active : 0); }
     else if (e.key === 'Escape') { setOpen(false); setMobileOpen(false); input.current?.blur(); }
   };
   const showPanel = open && (ready || adv);
@@ -86,7 +91,18 @@ export function HeaderSearch() {
                 {r.snippet && <span className="s"><Snip t={r.snippet} /></span>}
               </li>))}
           </ul>
-          {ready && !loading && !rows.length && <p className="hsearch-empty">No articles match. Try other words{adv ? ' or loosen the filters' : ''}.</p>}
+          {briefs.length > 0 && <>
+            <p className="hsearch-group">Middle East Briefs</p>
+            <ul role="listbox" aria-label="Matching briefs">
+              {briefs.map((b, j) => { const i = rows.length + j; return (
+                <li key={'b' + b.id} id={`hs-r-${i}`} role="option" aria-selected={i === active} className={`brief ${i === active ? 'on' : ''}`} onMouseEnter={() => setActive(i)} onMouseDown={e => { e.preventDefault(); goBrief(b.id); }}>
+                  <span className="t">{b.title}</span>
+                  <span className="m">Brief · {b.when}</span>
+                  {b.snippet && <span className="s"><Snip t={b.snippet} /></span>}
+                </li>); })}
+            </ul>
+          </>}
+          {ready && !loading && !rows.length && !briefs.length && <p className="hsearch-empty">No articles match. Try other words{adv ? ' or loosen the filters' : ''}.</p>}
           {!ready && adv && <p className="hsearch-empty">Type at least two letters, or pick a section or time range.</p>}
           {loading && !rows.length && <p className="hsearch-empty">Searching…</p>}
           {rows.length < total && <button type="button" className="hsearch-more" onMouseDown={e => { e.preventDefault(); more(); }}>Show more ({total - rows.length})</button>}

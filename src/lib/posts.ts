@@ -97,22 +97,31 @@ export async function lockedSet(posts: { id: number; section: string }[], user: 
 }
 
 /* ---------- Search ---------- */
+/** Splits a search into words. Each word also matches as a prefix, so results appear while a word is still being typed. */
+export function searchTerms(text: string) {
+  const words = (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).slice(0, 8);
+  return words.length ? { ts: words.map(w => `${w}:*`).join(' & '), like: words.filter(w => w.length >= 3).map(w => `%${w}%`) } : null; // very short bits only match word starts
+}
+
 export async function search(opts: { q: string; section?: string; since?: string; sort?: 'relevance' | 'newest'; limit?: number; offset?: number; marks?: boolean }) {
   const params: unknown[] = [];
   const where = [`status='published'`];
-  let rank = '0';
-  if (opts.q.trim()) {
-    params.push(opts.q.trim());
-    where.push(`search @@ websearch_to_tsquery('english', $${params.length})`);
-    rank = `ts_rank(search, websearch_to_tsquery('english', $${params.length}))`;
+  let rank = '0', tsq = '';
+  const terms = searchTerms(opts.q);
+  if (terms) {
+    params.push(terms.ts); tsq = `to_tsquery('english', $${params.length})`;
+    params.push(terms.like); const like = `$${params.length}::text[]`;
+    // full or partial words, matched against the search index, or anywhere in the headline and text
+    where.push(`(search @@ ${tsq} OR (cardinality(${like}) > 0 AND NOT EXISTS (SELECT 1 FROM unnest(${like}) w WHERE NOT (title || ' ' || content_html ILIKE w))))`);
+    rank = `(ts_rank(search, ${tsq}) + CASE WHEN NOT EXISTS (SELECT 1 FROM unnest(${like}) w WHERE NOT (title ILIKE w)) THEN 1 ELSE 0 END)`;
   }
   if (opts.section) { params.push(opts.section); where.push(`(section=$${params.length} OR $${params.length} = ANY(extra_sections))`); }
   const sinceDays = { week: 7, month: 31, year: 366 }[opts.since || ''];
   if (sinceDays) where.push(`published_at > now() - interval '${sinceDays} days'`);
-  const order = opts.sort === 'newest' || !opts.q.trim() ? 'published_at DESC' : `${rank} DESC, published_at DESC`;
+  const order = opts.sort === 'newest' || !terms ? 'published_at DESC' : `${rank} DESC, published_at DESC`;
   params.push(opts.limit ?? 20, opts.offset ?? 0);
-  const snippet = opts.q.trim()
-    ? `ts_headline('english', regexp_replace(regexp_replace(content_html, '</?(strong|em|b|i|u|s|a|span|mark|sub)(\\s[^>]*)?>', '', 'g'), '<[^>]+>', ' ', 'g'), websearch_to_tsquery('english', $1), 'MaxWords=24,MinWords=12,StartSel="\u0001",StopSel="\u0002"') AS snippet`
+  const snippet = terms
+    ? `ts_headline('english', regexp_replace(regexp_replace(content_html, '</?(strong|em|b|i|u|s|a|span|mark|sub)(\\s[^>]*)?>', '', 'g'), '<[^>]+>', ' ', 'g'), ${tsq}, 'MaxWords=24,MinWords=12,StartSel="\u0001",StopSel="\u0002"') AS snippet`
     : `'' AS snippet`;
   const rows = await q<PostTeaser & { snippet: string; total: string }>(
     `SELECT ${TEASER}, ${snippet}, count(*) OVER() AS total FROM posts WHERE ${where.join(' AND ')}

@@ -19,3 +19,17 @@ export const countBriefs = async () => Number((await one<{ n: string }>(`SELECT 
 export { briefHtml } from './briefClean';
 /** Briefs just before and after one, for the single-brief page. */
 export const nearbyBriefs = async (b: Brief, n = 4) => (await q<Brief>(`SELECT * FROM briefs WHERE id<>$1 ORDER BY abs(extract(epoch FROM published_at - $2::timestamptz)) LIMIT $3`, [b.id, b.published_at, n])).map(tidy).sort((x, y) => +new Date(y.published_at) - +new Date(x.published_at));
+
+/** Briefs matching a search (whole or partial words), newest best matches first. */
+export async function searchBriefs(text: string, opts: { since?: string; limit?: number } = {}) {
+  const { searchTerms } = await import('./posts');
+  const terms = searchTerms(text); if (!terms) return [];
+  const sinceDays = { week: 7, month: 31, year: 366 }[opts.since || ''];
+  const doc = `to_tsvector('english', title || ' ' || body)`;
+  const rows = await q<Brief & { snippet: string }>(
+    `SELECT *, ts_headline('english', replace(body, '*', ''), to_tsquery('english', $1), 'MaxWords=22,MinWords=10,StartSel="\u0001",StopSel="\u0002"') AS snippet
+     FROM briefs WHERE (${doc} @@ to_tsquery('english', $1) OR (cardinality($2::text[]) > 0 AND NOT EXISTS (SELECT 1 FROM unnest($2::text[]) w WHERE NOT (title || ' ' || body ILIKE w))))
+     ${sinceDays ? `AND published_at > now() - interval '${sinceDays} days'` : ''}
+     ORDER BY ts_rank(${doc}, to_tsquery('english', $1)) DESC, published_at DESC LIMIT $3`, [terms.ts, terms.like, opts.limit ?? 4]);
+  return rows.map(r => ({ ...tidy(r), snippet: r.snippet.replace(/[•]/g, ' ').split(/\n+/).map(l => l.trim()).filter(Boolean).join(' · ') }));
+}
