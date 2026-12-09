@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
-import { LocalTime } from '@/components/LocalTime';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Header } from '@/components/Header';
-import { briefById, briefHtml } from '@/lib/briefs';
+import { briefById, latestBriefs, nearbyBriefs } from '@/lib/briefs';
 import { ShareBar, Tracker } from '@/components/client';
 import { SITE } from '@/lib/config';
 import { excerpt } from '@/lib/util';
+import { BriefCard, BriefTimeline } from '@/components/BriefTimeline';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ id: string }> };
@@ -16,16 +16,16 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 export default async function BriefPage({ params }: P) {
   const b = await briefById(Number((await params).id) || 0); if (!b) notFound();
+  const [newest, near] = await Promise.all([latestBriefs(1), nearbyBriefs(b, 4)]);
+  const isLatest = newest[0]?.id === b.id;
   return (<>
     <Header />
-    <main id="main" className="wrap">
-      <article className="article">
-        <p className="kicker"><Link href="/briefs">Middle East Briefs</Link></p>
-        <h1 className="hed hed-xl">{b.title}</h1>
-        <div className="byline"><span>{b.when}</span></div>
-        <div className="prose" dangerouslySetInnerHTML={{ __html: briefHtml(b.body) }} />
-        <ShareBar url={`${SITE.url}/briefs/${b.id}`} title={b.title} />
-      </article>
+    <main id="main" className="wrap lb-page">
+      <p className="lb-back"><Link href="/briefs">← All Middle East Briefs</Link></p>
+      <p className="lb-dayline">{b.dayLabel}</p>
+      <div className="lb-single"><BriefCard b={b} latest={isLatest} link={false} /></div>
+      <ShareBar url={`${SITE.url}/briefs/${b.id}`} title={b.title} />
+      {near.length > 0 && <section className="lb-near"><h2 className="lb-near-h">More briefs</h2><BriefTimeline briefs={near} /></section>}
       <Tracker path={`/briefs/${b.id}`} />
     </main>
   </>);
