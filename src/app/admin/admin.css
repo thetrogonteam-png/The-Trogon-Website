@@ -105,7 +105,7 @@
 .ed-cover-empty:hover { border-color: var(--teal); color: var(--teal); }
 .ed-cover img { width: 100%; display: block; border-radius: 4px; }
 .ed-cover input { width: 100%; border: 0; border-bottom: 1px solid var(--rule); outline: 0; font: 13px var(--sans); color: var(--muted); padding: 8px 0; background: none; }
-.ed-body { border-top: 1px solid var(--rule); margin-top: 20px; padding-top: 22px; }
+.ed-body { margin-top: 4px; padding-top: 4px; }
 .ed-body .tiptap { outline: none; min-height: 50vh; }
 .ed-body .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted); float: left; height: 0; pointer-events: none; }
 .ed-body .tiptap .ProseMirror-selectednode { outline: 2px solid var(--teal); outline-offset: 2px; }

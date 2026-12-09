@@ -386,9 +386,9 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
     s.queue = [nextPiece(), nextPiece(), nextPiece()];
     s.mil = makeMilitants(1, s.milSeed);
     s.banner = { text: `Wave 1: score ${LEVELS[l].target} before they arrive`, t: 2800 };
-    setLevel(l); s.mode = 'ready'; setMode('ready'); canvas.current?.focus({ preventScroll: true });
+    setLevel(l); s.mode = 'play'; setMode('play'); spawn(); canvas.current?.focus({ preventScroll: true });
     if (matchMedia('(pointer: coarse)').matches) canvas.current?.closest('.ss')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
+  }, [spawn]);
   const go = useCallback(() => { const s = g.current; if (s.mode !== 'ready') return; s.mode = 'play'; setMode('play'); spawn(); canvas.current?.focus(); }, [spawn]);
   const pause = useCallback((on: boolean) => { const s = g.current; if (on && s.mode === 'play') { s.mode = 'paused'; setMode('paused'); } else if (!on && s.mode === 'paused') { s.mode = 'play'; setMode('play'); canvas.current?.focus(); } }, []);
 
@@ -651,9 +651,6 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
             <p className="ft-keys"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> rotate · <kbd>↓</kbd> faster · <kbd>Space</kbd> drop · <kbd>C</kbd> hold</p>
           </div>
         )}
-        {mode === 'ready' && <div className="ft-overlay ss-ready"><p>Wave 1: score <strong>{L.target}</strong> before they arrive</p>
-          <button className="btn" onClick={go}>Start</button><p className="ft-tap">or press <kbd>Space</kbd></p>
-          <button className="ft-back" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>← Back</button></div>}
         {mode === 'paused' && <div className="ft-overlay ft-over"><h2>Paused</h2><div className="ft-btns"><button className="btn" onClick={() => pause(false)}>Resume</button><button className="btn ghost" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>Quit</button></div></div>}
         {mode === 'over' && (
           <div className="ft-overlay ft-over">
