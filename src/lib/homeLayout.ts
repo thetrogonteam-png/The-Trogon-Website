@@ -166,7 +166,7 @@ export function defaultLayout(): HomeLayout {
     phone: null,
     rows: [
       { id: uid(), preset: '2-1', columns: [
-        [b('package', { boxed: true, boxTitle: 'These top stories are free to read.', boxFooter: true })],
+        [b('package', { boxed: true, boxTitle: 'The latest from The Trogon.', boxFooter: true })],
         [b('briefs')],
       ] },
       { id: uid(), preset: '1', columns: [[b('divider', { title: 'Most recent', link: '/archive', links: [{ label: 'Archive', url: '/archive' }] }), b('latest', { count: 4, style: 'grid' })]] },

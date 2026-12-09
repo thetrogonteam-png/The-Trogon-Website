@@ -622,7 +622,7 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 .lb-hero { padding: 30px 0 20px; border-bottom: 2px solid var(--teal); margin-bottom: 8px; }
 .lb-live, .lb-live-tag { display: inline-flex; align-items: center; gap: 7px; font: 700 11.5px/1 var(--head); letter-spacing: .12em; text-transform: uppercase; color: #fff; background: var(--teal); padding: 6px 10px 6px 9px; border-radius: 99px; margin: 0 0 12px; }
 .lb-live-tag { font-size: 9.5px; padding: 4px 7px; margin: 0 8px 0 0; vertical-align: 2px; }
-.lb-pulse { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; animation: lb-pulse 1.6s ease-out infinite; }
+.lb-pulse { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
 @keyframes lb-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.75); } 80% { box-shadow: 0 0 0 7px rgba(255,255,255,0); } 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } }
 .lb-hero h1 { font: 900 clamp(32px, 5vw, 48px)/1.08 var(--head); margin: 0 0 8px; color: var(--ink); letter-spacing: -.01em; }
 .lb-sub { font: 16px/1.55 var(--body); color: var(--muted); margin: 0 0 16px; max-width: 560px; }
@@ -645,7 +645,7 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 .lb-card.is-latest { border-color: color-mix(in srgb, var(--teal) 55%, var(--rule)); }
 .lb-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .lb-part { display: inline-flex; align-items: center; gap: 6px; font: 700 12px/1 var(--head); padding: 6px 10px; border-radius: 99px; }
-.lb-part.am, .lb-part.pm { background: var(--teal-soft); color: var(--teal); }
+.lb-part.am, .lb-part.pm, .lb-part.lb-latest { background: var(--teal-soft); color: var(--teal); }
 
 .lb-badge { display: inline-flex; align-items: center; gap: 6px; font: 700 11px/1 var(--head); letter-spacing: .1em; text-transform: uppercase; color: #fff; background: var(--teal); padding: 6px 9px; border-radius: 99px; }
 .lb-count { margin-left: auto; font: 12px var(--head); color: var(--muted); }

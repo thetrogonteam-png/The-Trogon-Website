@@ -17,7 +17,7 @@ export default async function Briefs({ searchParams }: { searchParams: Promise<{
     <Header />
     <main id="main" className="wrap lb-page">
       <header className="lb-hero">
-        <p className="lb-live"><span className="lb-pulse" aria-hidden="true" />Live updates</p>
+        <p className="lb-live"><span className="lb-pulse" aria-hidden="true" />Daily updates</p>
         <h1>{s.briefsTitle}</h1>
         <p className="lb-sub">The day’s key developments across the Middle East, every morning and afternoon. Free for everyone.</p>
         <div className="lb-hero-row">

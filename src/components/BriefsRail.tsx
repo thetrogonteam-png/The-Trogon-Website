@@ -9,7 +9,7 @@ export async function BriefsRail() {
   return (
     <aside className="rail" aria-labelledby="briefs-h">
       <div className="briefs-head">
-        <h2 id="briefs-h"><span className="lb-live-tag"><span className="lb-pulse" aria-hidden="true" />Live</span>{s.briefsTitle}</h2>
+        <h2 id="briefs-h"><span className="lb-live-tag"><span className="lb-pulse" aria-hidden="true" />Daily</span>{s.briefsTitle}</h2>
         <Link className="sans" style={{ fontSize: 13, color: 'var(--teal)', fontWeight: 600 }} href="/briefs">All briefs</Link>
       </div>
       {!first && <p className="fine">Briefs will appear here as they're published.</p>}

@@ -289,8 +289,8 @@ function Inspector({ b, articles, sections, secName, onChange, onDelete, onDupli
       {b.type === 'package' && (<>
         {slotsEditor(b.slots, 3, 'Stories (the first gets the photo and summary)')}
         {field('Photo side', <select className="field" value={b.imageSide} onChange={e => onChange({ imageSide: e.target.value } as any)}><option value="right">Right</option><option value="left">Left</option></select>)}
-        <label className="check"><input type="checkbox" checked={b.boxed} onChange={e => onChange({ boxed: e.target.checked } as any)} /><span>Draw a box around it (like NYT’s “free to read” box)</span></label>
-        {b.boxed && field('Box heading', text('boxTitle', b.boxTitle, 'These top stories are free to read.'))}
+        <label className="check"><input type="checkbox" checked={b.boxed} onChange={e => onChange({ boxed: e.target.checked } as any)} /><span>Draw a box around it</span></label>
+        {b.boxed && field('Box heading', text('boxTitle', b.boxTitle, 'The latest from The Trogon.'))}
         {b.boxed && <label className="check"><input type="checkbox" checked={b.boxFooter} onChange={e => onChange({ boxFooter: e.target.checked } as any)} /><span>Show “For more stories you can read free, sign up.” to signed-out readers</span></label>}
       </>)}
       {b.type === 'story' && (<>

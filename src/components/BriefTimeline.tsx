@@ -18,7 +18,7 @@ export function BriefCard({ b, latest = false, link = true, limit }: { b: Brief;
     <article className={`lb-card ${latest ? 'is-latest' : ''}`}>
       <header className="lb-card-head">
         <span className={`lb-part ${b.day_part === 'afternoon' ? 'pm' : 'am'}`}><Sun part={b.day_part} />{partName(b)}</span>
-        {latest && <span className="lb-badge"><span className="lb-pulse" aria-hidden="true" />Latest</span>}
+        {latest && <span className="lb-part lb-latest"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor" /><circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="2" fill="none" opacity=".45" /></svg>Latest</span>}
         {n > 0 && <span className="lb-count">{n} update{n === 1 ? '' : 's'}</span>}
       </header>
       <h3 className="lb-title">{link ? <Link href={`/briefs/${b.id}`}>{b.title}</Link> : b.title}</h3>
