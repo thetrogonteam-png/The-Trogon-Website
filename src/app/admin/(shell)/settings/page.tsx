@@ -28,6 +28,10 @@ function postBriefToSite(title, text) {
       <div className="form-row"><label className="lbl" htmlFor="wa">WhatsApp channel link</label><input id="wa" className="field" name="whatsappUrl" defaultValue={s.whatsappUrl} /></div>
       <div className="form-row"><label className="lbl" htmlFor="ce">Contact email (shown in the footer)</label><input id="ce" className="field" name="contactEmail" type="email" defaultValue={s.contactEmail} /></div>
       <div className="form-row"><label className="lbl" htmlFor="bt">Briefs column title</label><input id="bt" className="field" name="briefsTitle" defaultValue={s.briefsTitle} /></div>
+      <h2 style={{ marginTop: 24 }}>Opening and closing notes</h2>
+      <p className="help" style={{ marginTop: -4 }}>Shown at the top and bottom of every article, past and present, and in the newsletter email and the PDF. One paragraph per line. Write <code>**bold**</code> for bold and <code>[link text](https://…)</code> for a link; email addresses become links by themselves. Leave a box empty to hide that note.</p>
+      <div className="form-row"><label className="lbl" htmlFor="ai">Opening note</label><textarea id="ai" className="field" name="articleIntro" rows={4} defaultValue={s.articleIntro} /></div>
+      <div className="form-row"><label className="lbl" htmlFor="ao">Closing note</label><textarea id="ao" className="field" name="articleOutro" rows={5} defaultValue={s.articleOutro} /></div>
       <h2 style={{ marginTop: 24 }}>Paid plans</h2>
       <label className="check"><input type="checkbox" name="paidPlansEnabled" defaultChecked={s.paidPlansEnabled} disabled={!process.env.STRIPE_SECRET_KEY} />
         <span>Turn on paid plans<br /><span className="help">{process.env.STRIPE_SECRET_KEY ? 'Adds a “Paid subscribers only” option to each post and a plans page.' : 'Dormant. Add your Stripe keys to the server first (see README). Everything stays free until then.'}</span></span></label>

@@ -5,11 +5,11 @@ import { notFound } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { Story } from '@/components/Story';
 import { Comments } from '@/components/Comments';
-import { INTRO_HTML, OUTRO_HTML } from '@/lib/standing';
+import { standingHtml } from '@/lib/standing';
+import { getSettings } from '@/lib/settings';
 import { SaveButton, ShareBar, TextSize, Tracker, SignupForm, DownloadPdf } from '@/components/client';
 import { bySlug, access, related, lockedSet } from '@/lib/posts';
 import { currentUser } from '@/lib/auth';
-import { getSettings } from '@/lib/settings';
 import { renderArticle, previewBlocks } from '@/lib/render';
 import { q, one } from '@/lib/db';
 import { SITE, sectionName } from '@/lib/config';
@@ -61,6 +61,7 @@ export default async function ArticlePage({ params, searchParams }: P) {
     ...(acc.reason === 'free-latest' || acc.reason === 'always-free' ? {} : { hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.paywalled' } }),
   };
 
+  const notes = await getSettings(); const intro = standingHtml(notes.articleIntro), outro = standingHtml(notes.articleOutro);
   const printDate = new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }).replace(/"/g, '');
   return (<>
     <Header active={post.section} />
@@ -71,7 +72,7 @@ export default async function ArticlePage({ params, searchParams }: P) {
       <style>{`@media print { @page { @top-left { content: "${printDate}"; } @top-right { content: "${post.issue_number ? `Issue #${post.issue_number}` : ''}"; } } @page :first { @top-left { content: none; border: 0; } @top-right { content: none; border: 0; } } }`}</style>
       <article className="article tr">
         <div className="print-mast" aria-hidden="true"><img src="/brand/logo.png" alt="" /></div>
-        <p className="tr-intro" dangerouslySetInnerHTML={{ __html: INTRO_HTML }} />
+        {intro.length > 0 && <div className="tr-note tr-intro">{intro.map((l, i) => <p key={i} dangerouslySetInnerHTML={{ __html: l }} />)}</div>}
         <div className="tr-date">
           <strong><LocalTime iso={date} /></strong>
           {post.issue_number && <strong className="tr-issue">Issue #{post.issue_number}</strong>}
@@ -94,7 +95,7 @@ export default async function ArticlePage({ params, searchParams }: P) {
         )}
         <hr className="tr-rule" />
         <div className={`prose ${acc.open ? '' : 'paywalled'}`} dangerouslySetInnerHTML={{ __html: html }} />
-        {acc.open && <div className="tr-outro">{OUTRO_HTML.map((l, i) => <p key={i} dangerouslySetInnerHTML={{ __html: l }} />)}</div>}
+        {acc.open && outro.length > 0 && <div className="tr-note tr-outro">{outro.map((l, i) => <p key={i} dangerouslySetInnerHTML={{ __html: l }} />)}</div>}
         {!acc.open && (
           <div className="wall">
             <div className="wall-box">

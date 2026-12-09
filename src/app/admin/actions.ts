@@ -106,6 +106,8 @@ export async function saveSettings(fd: FormData) {
     contactEmail: String(fd.get('contactEmail') || '').trim(),
     briefsTitle: String(fd.get('briefsTitle') || '').trim() || 'Middle East Briefs',
     paidPlansEnabled: fd.get('paidPlansEnabled') === 'on',
+    articleIntro: String(fd.get('articleIntro') ?? '').trim().slice(0, 3000),
+    articleOutro: String(fd.get('articleOutro') ?? '').trim().slice(0, 3000),
   });
   invalidateFree();
   redirect('/admin/settings?saved=1');

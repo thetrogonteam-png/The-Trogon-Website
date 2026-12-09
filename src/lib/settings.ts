@@ -1,17 +1,22 @@
 import 'server-only';
 import { q, one } from './db';
+import { DEFAULT_INTRO, DEFAULT_OUTRO } from './standing';
 
 export type Settings = {
   whatsappUrl: string;
   contactEmail: string;
   paidPlansEnabled: boolean;
   briefsTitle: string;
+  articleIntro: string;
+  articleOutro: string;
 };
 const DEFAULTS: Settings = {
   whatsappUrl: 'https://www.whatsapp.com/channel/0029Vb7qazX3wtb1k870zu26',
   contactEmail: 'thetrogonteam@gmail.com',
   paidPlansEnabled: false,
   briefsTitle: 'Middle East Briefs',
+  articleIntro: DEFAULT_INTRO,
+  articleOutro: DEFAULT_OUTRO,
 };
 let cache: { at: number; v: Settings } | null = null;
 export async function getSettings(): Promise<Settings> {

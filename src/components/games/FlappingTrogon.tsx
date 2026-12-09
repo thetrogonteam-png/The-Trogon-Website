@@ -328,23 +328,35 @@ function drawCarShape(ctx: CanvasRenderingContext2D, car: Car, cx: number, base:
 
 /* ---------- Jerusalem: Israeli flags waving along the foreground wall ---------- */
 function drawFlag(ctx: CanvasRenderingContext2D, x: number, t: number, night: number) {
-  const top = GROUND - 96, fw = 58, fh = 40, cols = 14, blue = mix('#0038b8', '#22346e', night * 0.6), white = mix('#ffffff', '#a9aec8', night * 0.6);
-  ctx.save(); shadow(ctx, 5, 2, 3, 'rgba(30,20,10,.35)');
-  ctx.fillStyle = mix('#d9d4c8', '#6c6880', night); ctx.fillRect(x - 2, top - 4, 4, 100); // pole
-  ctx.beginPath(); ctx.arc(x, top - 5, 3, 0, Math.PI * 2); ctx.fill(); noShadow(ctx);
-  // the cloth, cut into thin vertical strips that each ride a travelling wave
-  const wave = (i: number) => Math.sin(t * 0.12 - i * 0.55) * (1.2 + i * 0.32);
-  for (let i = 0; i < cols; i++) {
-    const sx = x + 1.5 + (i * fw) / cols, sw = fw / cols + 0.6, dy = wave(i), shade = 0.9 + 0.1 * Math.cos(t * 0.12 - i * 0.55);
-    const y0 = top + dy;
-    ctx.globalAlpha = 1; ctx.fillStyle = white; ctx.fillRect(sx, y0, sw, fh);
-    ctx.fillStyle = blue; ctx.fillRect(sx, y0 + 4.5, sw, 5); ctx.fillRect(sx, y0 + fh - 9.5, sw, 5); // the two stripes
-    if (shade < 1) { ctx.fillStyle = `rgba(0,0,30,${(1 - shade) * 1.6})`; ctx.fillRect(sx, y0, sw, fh); }
+  const top = GROUND - 70, fw = 36, fh = 25, cols = 18, blue = mix('#0038b8', '#22346e', night * 0.6), white = mix('#ffffff', '#a9aec8', night * 0.6);
+  ctx.save(); shadow(ctx, 4, 1.5, 2.5, 'rgba(30,20,10,.35)');
+  ctx.fillStyle = mix('#d9d4c8', '#6c6880', night); ctx.fillRect(x - 1, top - 3, 2.4, 73); // pole
+  ctx.beginPath(); ctx.arc(x + 0.2, top - 4, 2.2, 0, Math.PI * 2); ctx.fill(); noShadow(ctx);
+  // Cloth: fixed at the pole, rippling more toward the free end; two waves of different speed give gusts,
+  // folds shorten the cloth a little, and light/shade follows the slope of each fold.
+  const gust = 0.75 + 0.25 * Math.sin(t * 0.021 + x * 0.01);
+  const off = (u: number) => (Math.sin(t * 0.16 - u * 7.5) * 2.6 + Math.sin(t * 0.09 - u * 4.2 + 1.3) * 1.6) * u * gust + u * u * 2.2; // vertical ripple + slight droop
+  const slope = (u: number) => off(u + 0.02) - off(u - 0.02);
+  // positions along the cloth (folds pull it shorter), then smooth bands drawn as curved shapes
+  const xs: number[] = [x + 1.2], ys: number[] = [];
+  for (let i = 0; i <= cols; i++) { const u = i / cols; ys.push(top + off(u)); if (i < cols) xs.push(xs[i] + (fw / cols) * (1 - Math.min(0.35, Math.abs(slope((i + 0.5) / cols)) * 0.09))); }
+  const band = (a0: number, a1: number, color: string) => {
+    ctx.fillStyle = color; ctx.beginPath();
+    for (let i = 0; i <= cols; i++) ctx.lineTo(xs[i], ys[i] + fh * a0);
+    for (let i = cols; i >= 0; i--) ctx.lineTo(xs[i], ys[i] + fh * a1);
+    ctx.closePath(); ctx.fill();
+  };
+  band(0, 1, white); band(0.12, 0.26, blue); band(0.74, 0.88, blue);
+  for (let i = 0; i < cols; i++) { // soft light and shade across the folds
+    const light = Math.max(-0.3, Math.min(0.3, -slope((i + 0.5) / cols) * 0.1));
+    ctx.fillStyle = light < 0 ? `rgba(0,0,40,${-light})` : `rgba(255,255,255,${light * 0.6})`;
+    ctx.beginPath(); ctx.moveTo(xs[i], ys[i]); ctx.lineTo(xs[i + 1], ys[i + 1]); ctx.lineTo(xs[i + 1], ys[i + 1] + fh); ctx.lineTo(xs[i], ys[i] + fh); ctx.closePath(); ctx.fill();
   }
-  // Star of David, riding the wave at the middle of the flag
-  const mid = Math.floor(cols / 2), cx = x + 1.5 + fw / 2, cy = top + fh / 2 + wave(mid);
-  ctx.strokeStyle = blue; ctx.lineWidth = 1.6;
-  for (const rot of [0, Math.PI]) { ctx.beginPath(); for (let k = 0; k < 3; k++) { const a = rot - Math.PI / 2 + k * (Math.PI * 2 / 3); ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * 8, cy + Math.sin(a) * 8); } ctx.closePath(); ctx.stroke(); }
+  const px = xs[cols];
+  // Star of David at the middle of the flag, following the cloth
+  const um = 0.5, flagLen = px - x, cx = x + 1.2 + flagLen / 2, cy = top + off(um) + fh / 2, sq = 1 - Math.min(0.35, Math.abs(slope(um)) * 0.09);
+  ctx.strokeStyle = blue; ctx.lineWidth = 1.2;
+  for (const rot of [0, Math.PI]) { ctx.beginPath(); for (let k = 0; k < 3; k++) { const a2 = rot - Math.PI / 2 + k * (Math.PI * 2 / 3); ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a2) * 5 * sq, cy + Math.sin(a2) * 5); } ctx.closePath(); ctx.stroke(); }
   ctx.restore();
 }
 
