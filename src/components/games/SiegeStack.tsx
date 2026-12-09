@@ -1,21 +1,22 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/* Siege & Stack. Build the fort wall (falling blocks) before the horde arrives.
-   Full rows clear as usual; a row all in one colour draws a rocket from the horde that blows it up (bonus points).
-   When the countdown ends, the wall must reach the hold line or the fort falls.
+/* Siege & Stack. Build the fort wall (falling blocks) while militants advance across the desert.
+   Every completed row draws a militant rocket that blows it up; a row in one colour makes a bigger blast and scores a bonus.
+   When the countdown ends the militants attack the top of the wall, then retreat, and the next wave is faster.
+   You lose only when the blocks reach the top.
    Paper cut-out style to match Flapping Trogon. Drawn on a 480x760 logical canvas. */
 
 type Level = 'easy' | 'medium' | 'hard';
-type Mode = 'menu' | 'ready' | 'play' | 'paused' | 'breach' | 'over';
+type Mode = 'menu' | 'ready' | 'play' | 'paused' | 'over';
 const W = 480, H = 760;
 const COLS = 10, ROWS = 20, HIDDEN = 2, CELL = 28;
 const BX = 20, BY = 172; // board top-left (visible area)
 const PX = 318, PW = 146; // side panel
-const LEVELS: Record<Level, { name: string; tag: string; colors: number; goal: number; gravity: number }> = {
-  easy: { name: 'Easy', tag: '3 colours', colors: 3, goal: 6, gravity: 900 },
-  medium: { name: 'Medium', tag: '5 colours', colors: 5, goal: 8, gravity: 700 },
-  hard: { name: 'Hard', tag: '7 colours', colors: 7, goal: 10, gravity: 520 },
+const LEVELS: Record<Level, { name: string; tag: string; colors: number; gravity: number }> = {
+  easy: { name: 'Easy', tag: '3 colours', colors: 3, gravity: 900 },
+  medium: { name: 'Medium', tag: '5 colours', colors: 5, gravity: 700 },
+  hard: { name: 'Hard', tag: '7 colours', colors: 7, gravity: 520 },
 };
 const waveSeconds = (wave: number) => Math.max(40, 90 - 10 * (wave - 1));
 // Paper block colours; each also carries a small mark so colours can be told apart without colour vision.
@@ -132,45 +133,99 @@ function makeGrain() {
   return g;
 }
 
-/* ---------- the horde (generic, no flags or insignia) ---------- */
-type Fighter = { fx: number; yj: number; kind: 'man' | 'rifle' | 'truck'; phase: number };
-function makeHorde(wave: number, seed: number): Fighter[] {
-  const r = rng(seed), n = Math.min(44, 14 + wave * 4), out: Fighter[] = [];
+/* ---------- the militants (generic: no flags, banners or slogans) ---------- */
+type Fighter = { fx: number; yj: number; kind: 'rifle' | 'rpg' | 'truck'; v: number; phase: number };
+function makeMilitants(wave: number, seed: number): Fighter[] {
+  const r = rng(seed), n = Math.min(34, 12 + wave * 3), out: Fighter[] = [];
   const trucks = Math.min(3, 1 + Math.floor(wave / 2));
-  for (let i = 0; i < n; i++) out.push({ fx: r(), yj: r(), kind: r() < 0.55 ? 'rifle' : 'man', phase: r() * 6 });
-  for (let i = 0; i < trucks; i++) out.push({ fx: 0.2 + r() * 0.6, yj: r() * 0.4, kind: 'truck', phase: 0 });
+  for (let i = 0; i < n; i++) out.push({ fx: r(), yj: r(), kind: r() < 0.3 ? 'rpg' : 'rifle', v: r() < 0.65 ? 0 : 1, phase: Math.floor(r() * 4) });
+  for (let i = 0; i < trucks; i++) out.push({ fx: 0.12 + (i + r() * 0.6) / trucks * 0.76, yj: r() * 0.3, kind: 'truck', v: 0, phase: 0 });
   return out.sort((a, b) => a.yj - b.yj);
 }
-/** Where a fighter stands when the horde is `d` of the way out (1 = horizon, 0 = at the fort). */
+/** Where a fighter stands when the militants are `d` of the way out (1 = horizon, 0 = at the fort). */
 function placeFighter(f: Fighter, d: number) {
-  const near = 1 - d, y = 74 + Math.pow(near, 1.2) * 66 + f.yj * (6 + near * 14), sc = 0.32 + near * 0.78;
-  return { x: 240 + (f.fx - 0.5) * (150 + 300 * near), y, sc };
+  const near = 1 - d, y = 76 + Math.pow(near, 1.15) * 70 + f.yj * (5 + near * 12), sc = 0.28 + near * 1.05;
+  return { x: 240 + (f.fx - 0.5) * (170 + 290 * near), y, sc };
 }
-function drawFighter(ctx: CanvasRenderingContext2D, f: Fighter, x: number, y: number, sc: number, t: number, night: number, alpha: number) {
-  const ink = mix('#3c302a', '#120e10', night), step = Math.sin(t * 0.25 + f.phase);
-  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(sc, sc);
-  for (const pass of [0, 1]) { // offset dark copy = paper shadow, then the figure
-    ctx.save(); if (!pass) { ctx.translate(1.6, 2.4); ctx.globalAlpha = alpha * 0.28; }
-    const col = pass ? ink : '#000';
-    ctx.fillStyle = col; ctx.strokeStyle = col;
-    if (f.kind === 'truck') {
-      ctx.fillRect(-22, -14, 30, 9); ctx.fillRect(8, -20, 12, 15); ctx.fillStyle = pass ? mix('#9fc6d8', '#3a4a66', night) : col; ctx.fillRect(10, -18, 7, 6); ctx.fillStyle = col;
-      ctx.beginPath(); ctx.arc(-14, -4, 5, 0, Math.PI * 2); ctx.arc(12, -4, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.translate(-10, -15); ctx.rotate(-0.5); ctx.fillRect(-2, -12, 5, 14); ctx.restore(); // launcher tube
-    } else {
-      ctx.lineWidth = 2.6; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(-3 + step * 3, 0); ctx.moveTo(0, -10); ctx.lineTo(3 - step * 3, 0); ctx.stroke(); // legs
-      ctx.fillRect(-3.5, -21, 7, 12); // body
-      ctx.beginPath(); ctx.arc(0, -24.5, 3.6, 0, Math.PI * 2); ctx.fill(); // head
-      if (f.kind === 'rifle') { ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-4, -18); ctx.lineTo(9, -24); ctx.stroke(); }
+/* Militants are drawn once into small paper sprites (4 walking frames, day and night), then scaled. */
+const SPR = 3; // sprite pixels per unit
+type MilSprites = { foot: Record<string, HTMLCanvasElement[][]>; truck: HTMLCanvasElement[] };
+function buildMilitants(): MilSprites {
+  const paper = (w: number, h: number, draw: (x: CanvasRenderingContext2D) => void) => {
+    const t = makeCanvas(w, h), tx = t.getContext('2d')!; draw(tx);
+    const c = makeCanvas(w + 12, h + 12), x = c.getContext('2d')!; shadow(x, 5, 3, 5, 'rgba(30,20,10,.4)'); x.drawImage(t, 2, 2); return c;
+  };
+  const man = (kind: 'rifle' | 'rpg', v: number, frame: number, night: number) => paper(36 * SPR, 46 * SPR, x => {
+    const N = (a: string, b: string) => mix(a, b, night * 0.55);
+    const black = N('#1d1b1b', '#0c0b0d'), cloth = v ? N('#4b4a34', '#23231a') : black, rig = N('#4a4a32', '#222218'), pouch = N('#5c5c40', '#2c2c20');
+    const skin = N('#b98a62', '#5e4636'), wood = N('#7a4f2a', '#3a2614'), metal = N('#2c2c2e', '#131314'), tube = N('#55603a', '#262c1a'), head = N('#4c5a32', '#22281a');
+    x.scale(SPR, SPR); x.translate(18, 44);
+    const step = [0, 1, 0, -1][frame], lift = (s: number) => Math.max(0, s) * 2.2;
+    // legs and boots (walking toward the fort)
+    x.fillStyle = cloth; x.fillRect(-5.2, -17, 4.6, 16 - lift(step)); x.fillRect(0.6, -17, 4.6, 16 - lift(-step));
+    x.fillStyle = black; x.fillRect(-6, -2.2 - lift(step), 5.6, 2.6); x.fillRect(0.4, -2.2 - lift(-step), 5.6, 2.6);
+    // body, sleeves
+    x.fillStyle = cloth; x.beginPath(); x.roundRect(-6.5, -31, 13, 15, 2.5); x.fill();
+    x.fillRect(-9.5, -30, 3.6, 11); x.fillRect(5.9, -30, 3.6, 11);
+    // chest rig with magazine pouches
+    x.fillStyle = rig; x.fillRect(-5.5, -28.5, 11, 9.5); x.fillStyle = pouch; for (const px of [-4.8, -1.5, 1.8]) x.fillRect(px, -25, 2.8, 4.6);
+    x.fillStyle = black; x.fillRect(-6.5, -18.4, 13, 1.6); // belt
+    // head wrap covering the face, with an eye slit and a loose tail
+    x.fillStyle = black; x.beginPath(); x.arc(0, -35.5, 5, 0, Math.PI * 2); x.fill();
+    x.beginPath(); x.moveTo(3.5, -38); x.quadraticCurveTo(9, -37 + step, 10.5, -33.5 + step); x.lineTo(7.5, -34); x.lineTo(3.5, -35); x.fill();
+    x.fillStyle = skin; x.fillRect(-3.4, -37.2, 6.8, 2.2);
+    x.fillStyle = black; x.fillRect(-2.2, -36.6, 1.3, 1.2); x.fillRect(0.9, -36.6, 1.3, 1.2);
+    if (kind === 'rifle') { // assault rifle held across the chest
+      x.save(); x.translate(0, -23); x.rotate(-0.55);
+      x.fillStyle = wood; x.fillRect(-11, -1.4, 5, 2.8); x.fillStyle = metal; x.fillRect(-6, -1.6, 13, 3.2); x.fillRect(7, -0.7, 6, 1.4);
+      x.fillStyle = wood; x.fillRect(2.5, -1.8, 4, 1.4);
+      x.fillStyle = metal; x.beginPath(); x.moveTo(-1.5, 1.4); x.quadraticCurveTo(0, 5.5, 2.4, 6.2); x.lineTo(3.6, 5); x.quadraticCurveTo(1.8, 4.2, 1.3, 1.4); x.fill(); // curved magazine
+      x.restore();
+      x.fillStyle = skin; x.beginPath(); x.arc(-7.6, -19, 1.7, 0, Math.PI * 2); x.arc(4.5, -26, 1.7, 0, Math.PI * 2); x.fill();
+    } else { // RPG launcher on the right shoulder
+      x.save(); x.translate(5, -31); x.rotate(-0.42);
+      x.fillStyle = tube; x.fillRect(-9, -1.8, 20, 3.6); x.fillStyle = metal; x.beginPath(); x.moveTo(-9, -2.4); x.lineTo(-12, -3.4); x.lineTo(-12, 3.4); x.lineTo(-9, 2.4); x.fill();
+      x.fillStyle = head; x.beginPath(); x.moveTo(11, -2.6); x.lineTo(15, -2.6); x.lineTo(19.5, 0); x.lineTo(15, 2.6); x.lineTo(11, 2.6); x.fill(); // warhead
+      x.fillStyle = metal; x.fillRect(1, 1.8, 1.6, 3.4);
+      x.restore();
+      x.fillStyle = skin; x.beginPath(); x.arc(8, -27.5, 1.7, 0, Math.PI * 2); x.fill();
     }
-    ctx.restore();
-  }
-  ctx.restore();
+  });
+  const truck = (bounce: number, night: number) => paper(76 * SPR, 42 * SPR, x => {
+    const N = (a: string, b: string) => mix(a, b, night * 0.55);
+    const body = N('#e4dccb', '#7d786e'), dark = N('#2a2a2c', '#121214'), glass = N('#8fb8cc', '#2f3f56'), black = N('#1d1b1b', '#0c0b0d'), skin = N('#b98a62', '#5e4636'), rust = N('#b0794a', '#5c3e26');
+    x.scale(SPR, SPR); x.translate(38, 38 - bounce);
+    x.fillStyle = body; x.beginPath(); x.roundRect(-34, -16, 46, 10, 2); x.fill();               // bed and body
+    x.beginPath(); x.moveTo(12, -6); x.lineTo(12, -24); x.lineTo(24, -24); x.lineTo(32, -15); x.lineTo(34, -6); x.closePath(); x.fill(); // cab
+    x.fillStyle = glass; x.beginPath(); x.moveTo(15, -21.5); x.lineTo(23, -21.5); x.lineTo(29, -15); x.lineTo(15, -15); x.fill();
+    x.fillStyle = rust; x.fillRect(-34, -9, 68, 2);
+    x.fillStyle = dark; for (const wx of [-22, 22]) { x.beginPath(); x.arc(wx, -4 + bounce, 6.2, 0, Math.PI * 2); x.fill(); }
+    x.fillStyle = N('#8c8c8c', '#3a3a3a'); for (const wx of [-22, 22]) { x.beginPath(); x.arc(wx, -4 + bounce, 2.4, 0, Math.PI * 2); x.fill(); }
+    // mounted heavy gun with a gunner in the back
+    x.fillStyle = dark; x.fillRect(-12, -27, 2, 12); x.fillRect(-21, -29.5, 26, 3); x.fillRect(5, -29, 9, 1.8); x.fillRect(-15, -32, 6, 3);
+    x.fillStyle = black; x.beginPath(); x.roundRect(-27, -30, 9, 15, 2); x.fill();
+    x.beginPath(); x.arc(-22.5, -34, 4.4, 0, Math.PI * 2); x.fill(); x.fillStyle = skin; x.fillRect(-21.6, -35.6, 4, 1.8);
+  });
+  const foot: Record<string, HTMLCanvasElement[][]> = {};
+  for (const kind of ['rifle', 'rpg'] as const) for (const v of [0, 1]) foot[`${kind}${v}`] = [0, 1].map(n => [0, 1, 2, 3].map(fr => man(kind, v, fr, n)));
+  return { foot, truck: [0, 1, 2, 3].map(i => truck(i % 2 ? 0.8 : 0, Math.floor(i / 2))) };
+}
+function drawFighter(ctx: CanvasRenderingContext2D, S: MilSprites, f: Fighter, x: number, y: number, sc: number, t: number, night: number, alpha: number) {
+  const k = sc / SPR, ni = night > 0.5 ? 1 : 0;
+  ctx.globalAlpha = alpha;
+  if (f.kind === 'truck') { const ts = sc * 1.35, tk = ts / SPR, img = S.truck[ni * 2 + (Math.floor(t * 0.25) % 2)]; ctx.drawImage(img, x - 40 * ts, y - 40 * ts, img.width * tk, img.height * tk); }
+  else { const img = S.foot[`${f.kind}${f.v}`][ni][(Math.floor(t * 0.16) + f.phase) % 4]; ctx.drawImage(img, x - 20 * sc, y - 46 * sc, img.width * k, img.height * k); }
+  ctx.globalAlpha = 1;
+}
+/** Where a militant's rocket starts: an RPG carrier or a truck gunner. */
+function launchPoint(list: Fighter[], d: number) {
+  const shooters = list.filter(f => f.kind !== 'rifle'); const f = shooters[Math.floor(Math.random() * shooters.length)] ?? list[0];
+  if (!f) return { x: 240, y: 90 };
+  const p = placeFighter(f, d); return f.kind === 'truck' ? { x: p.x + 10 * p.sc * 1.35, y: p.y - 28 * p.sc * 1.35 } : { x: p.x + 20 * p.sc, y: p.y - 40 * p.sc };
 }
 
 /* ---------- effects ---------- */
-type Rocket = { sx: number; sy: number; tx: number; ty: number; t: number; dur: number; row: number; hit: boolean; breach?: boolean };
+type Rocket = { sx: number; sy: number; tx: number; ty: number; t: number; dur: number; row: number; hit: boolean; attack?: boolean; col?: number; big?: boolean };
 type Burst = { x: number; y: number; t: number; max: number; size: number };
 type Bit = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; smoke?: boolean };
 function drawBurst(ctx: CanvasRenderingContext2D, b: Burst) {
@@ -240,15 +295,15 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
   const mutedRef = useRef(true);
   const [copied, setCopied] = useState(false);
   const sound = useRef<ReturnType<typeof makeSound> | null>(null);
-  const art = useRef<{ scene: HTMLCanvasElement[]; blocks: HTMLCanvasElement[][]; grain: HTMLCanvasElement } | null>(null);
+  const art = useRef<{ scene: HTMLCanvasElement[]; blocks: HTMLCanvasElement[][]; grain: HTMLCanvasElement; mil: MilSprites } | null>(null);
   const reduced = useRef(false);
   const g = useRef({
     mode: 'menu' as Mode, level: 'easy' as Level, board: [] as number[][], cur: null as Piece | null, queue: [] as Next[], bag: [] as Key[],
     hold: null as Next | null, canHold: true, drop: 0, lockT: 0, resets: 0, soft: false,
-    wave: 1, waveT: 0, waveTotal: 1, score: 0, lines: 0, held: 0,
+    wave: 1, waveT: 0, waveTotal: 1, score: 0, lines: 0, held: 0, attack: -1, attackLeft: 0, attackNext: 0,
     clearing: null as null | { rows: number[]; rocket: boolean[]; t: number; dur: number },
     rockets: [] as Rocket[], bursts: [] as Burst[], bits: [] as Bit[], shake: 0, flash: 0,
-    horde: [] as Fighter[], hordeSeed: 1, repel: -1, breach: -1, breachNext: 0, breachWall: 0, banner: { text: '', t: 0 }, t: 0, night: 0, overAt: 0,
+    mil: [] as Fighter[], milSeed: 1, repel: -1, banner: { text: '', t: 0 }, t: 0, night: 0, overAt: 0,
     keys: {} as Record<string, number>,
   });
 
@@ -268,8 +323,6 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
   const nextPiece = (): Next => ({ k: draw7(), c: Math.floor(Math.random() * lv().colors) });
   /** Top of the stack (for topping out). */
   const stackHeight = () => { const b = g.current.board; for (let y = 0; y < ROWS + HIDDEN; y++) if (b[y].some(Boolean)) return ROWS + HIDDEN - y; return 0; };
-  /** How tall the wall really is: rows counted up from the bottom while each is at least 6 of 10 blocks filled (a lone tower doesn't count). */
-  const wallHeight = () => { const b = g.current.board; let h = 0; for (let y = ROWS + HIDDEN - 1; y >= 0; y--) { if (b[y].filter(Boolean).length >= 6) h++; else break; } return h; };
   const gravityMs = () => Math.max(70, lv().gravity * Math.pow(0.85, g.current.wave - 1));
 
   const finish = useCallback((why: string) => {
@@ -286,27 +339,25 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
     const s = g.current; const n = s.queue.shift()!; s.queue.push(nextPiece());
     const sz = SHAPES[n.k].n; const p: Piece = { k: n.k, r: 0, x: Math.floor((COLS - sz) / 2), y: n.k === 'I' ? 0 : 1, c: n.c };
     s.cur = p; s.canHold = true; s.drop = 0; s.lockT = 0; s.resets = 0;
-    if (!fits(p)) { s.cur = null; s.shake = reduced.current ? 0 : 12; play('fall'); finish('The wall reached the top.'); }
+    if (!fits(p)) { s.cur = null; s.shake = reduced.current ? 0 : 12; play('fall'); finish(`The wall reached the top in wave ${s.wave}.`); }
   }, [finish]);
 
   const lockPiece = useCallback(() => {
     const s = g.current, p = s.cur!; let above = true;
     for (const [cx, cy] of cellsOf(p.k, p.r)) { const y = p.y + cy; if (y >= HIDDEN) above = false; s.board[y][p.x + cx] = p.c + 1; }
     s.cur = null; play('lock');
-    if (above) { s.shake = reduced.current ? 0 : 12; finish('The wall reached the top.'); return; }
+    if (above) { s.shake = reduced.current ? 0 : 12; finish(`The wall reached the top in wave ${s.wave}.`); return; }
     const full: number[] = [];
     for (let y = 0; y < ROWS + HIDDEN; y++) if (s.board[y].every(Boolean)) full.push(y);
     if (!full.length) { spawn(); return; }
-    const rocket = full.map(y => s.board[y].every(v => v === s.board[y][0]));
-    s.clearing = { rows: full, rocket, t: 0, dur: rocket.some(Boolean) ? 1050 : 320 };
-    const launch = s.horde.find(f => f.kind === 'truck') ?? s.horde[0];
+    const same = full.map(y => s.board[y].every(v => v === s.board[y][0]));
+    s.clearing = { rows: full, rocket: same, t: 0, dur: 620 + 150 * (full.length - 1) + 450 };
     const d = Math.max(0, s.waveT / s.waveTotal);
-    full.forEach((y, i) => { if (!rocket[i]) return;
-      const at = launch ? placeFighter(launch, d) : { x: 240, y: 90, sc: 1 };
-      s.rockets.push({ sx: at.x, sy: at.y - 14 * at.sc, tx: BX + COLS * CELL / 2 + (i - full.length / 2) * 40, ty: BY + (y - HIDDEN) * CELL + CELL / 2, t: -i * 140, dur: 620, row: y, hit: false });
-      setTimeout(() => play('whoosh'), i * 140);
+    full.forEach((y, i) => {
+      const at = launchPoint(s.mil, d);
+      s.rockets.push({ sx: at.x, sy: at.y, tx: BX + COLS * CELL / 2 + (i - (full.length - 1) / 2) * 36, ty: BY + (y - HIDDEN) * CELL + CELL / 2, t: -i * 150, dur: 620, row: y, hit: false, big: same[i] });
+      setTimeout(() => play('whoosh'), i * 150);
     });
-    if (!rocket.some(Boolean)) play('clear');
   }, [spawn, finish]);
 
   const tryMove = (dx: number, dy: number) => {
@@ -332,10 +383,10 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
     const s = g.current;
     Object.assign(s, { level: l, board: Array.from({ length: ROWS + HIDDEN }, () => Array(COLS).fill(0)), cur: null, bag: [], hold: null, canHold: true,
       wave: 1, waveTotal: waveSeconds(1) * 1000, waveT: waveSeconds(1) * 1000, score: 0, lines: 0, held: 0, clearing: null, rockets: [], bursts: [], bits: [],
-      shake: 0, flash: 0, hordeSeed: Math.floor(Math.random() * 1e9), repel: -1, breach: -1, keys: {} });
+      shake: 0, flash: 0, milSeed: Math.floor(Math.random() * 1e9), repel: -1, attack: -1, attackLeft: 0, keys: {} });
     s.queue = [nextPiece(), nextPiece(), nextPiece()];
-    s.horde = makeHorde(1, s.hordeSeed);
-    s.banner = { text: 'Wave 1: build to the line', t: 2600 };
+    s.mil = makeMilitants(1, s.milSeed);
+    s.banner = { text: 'Wave 1: the militants are coming', t: 2600 };
     setLevel(l); s.mode = 'ready'; setMode('ready'); canvas.current?.focus({ preventScroll: true });
     if (matchMedia('(pointer: coarse)').matches) canvas.current?.closest('.ss')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
@@ -346,13 +397,13 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
   useEffect(() => {
     const cv = canvas.current!; const ctx = cv.getContext('2d')!;
     const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr;
-    art.current ??= { scene: [buildScene(false), buildScene(true)], blocks: buildBlocks(), grain: makeGrain() };
+    art.current ??= { scene: [buildScene(false), buildScene(true)], blocks: buildBlocks(), grain: makeGrain(), mil: buildMilitants() };
     let raf = 0, last = performance.now();
     const loop = (now: number) => {
       const ms = Math.max(0, Math.min(50, now - last)); last = now;
       const s = g.current, A = art.current!, f = ms / 16.667; s.t += f;
       s.night += ((document.documentElement.dataset.theme === 'dark' ? 1 : 0) - s.night) * Math.min(1, 0.04 * f);
-      const active = s.mode === 'play' || s.mode === 'breach';
+      const active = s.mode === 'play';
 
       /* --- game rules --- */
       if (s.mode === 'play') {
@@ -368,41 +419,41 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
           while (s.drop >= interval && s.cur) { s.drop -= interval; if (tryMove(0, 1)) { if (s.soft) s.score += 1; } else break; }
           if (s.cur && !fits({ ...s.cur, y: s.cur.y + 1 })) { s.lockT += ms; if (s.lockT > 480) lockPiece(); } else s.lockT = 0;
         }
-        // horde arrives
-        if (s.waveT <= 0 && s.repel < 0 && !s.clearing) {
-          if (wallHeight() >= lv().goal) {
-            s.repel = 0; s.held++; s.score += 1000 * s.wave; play('held');
-            s.banner = { text: `Wave ${s.wave} held! +${(1000 * s.wave).toLocaleString()}`, t: 2200 };
-            const d = 0; for (let i = 0; i < 7; i++) { const fi = s.horde[Math.floor(Math.random() * s.horde.length)]; const at = placeFighter(fi, d); setTimeout(() => { s.bursts.push({ x: at.x + (Math.random() - .5) * 30, y: at.y - 10, t: 0, max: 40, size: 0.6 + Math.random() * 0.5 }); play('boom'); }, i * 140); }
-          } else {
-            s.mode = 'breach'; setMode('breach'); s.breach = 0; s.breachWall = wallHeight(); s.breachNext = 200; s.cur = null; play('fall');
-            s.banner = { text: 'The horde broke through!', t: 3000 };
-          }
+        // the militants arrive: they fire at the top of the wall, then fall back
+        if (s.waveT <= 0 && s.attack < 0 && s.repel < 0) {
+          s.attack = 0; s.attackLeft = Math.min(8, 2 + s.wave); s.attackNext = 300;
+          s.banner = { text: `Wave ${s.wave}: they’re attacking the wall!`, t: 2200 };
+        }
+      }
+      if (s.attack >= 0 && s.mode === 'play') {
+        s.attack += ms; s.attackNext -= ms;
+        if (s.attackLeft > 0 && s.attackNext <= 0) {
+          s.attackLeft--; s.attackNext = 280 + Math.random() * 160;
+          // aim at a block near the top of the wall (or the parapet if the wall is empty)
+          const tops: [number, number][] = [];
+          for (let y = 0; y < ROWS + HIDDEN && tops.length < 30; y++) for (let x = 0; x < COLS; x++) if (s.board[y][x]) tops.push([x, y]);
+          const [cx, cy] = tops.length ? tops[Math.floor(Math.random() * Math.min(tops.length, 14))] : [Math.floor(Math.random() * COLS), ROWS + HIDDEN - 1];
+          const at = launchPoint(s.mil, 0);
+          s.rockets.push({ sx: at.x, sy: at.y, tx: BX + cx * CELL + CELL / 2, ty: BY + (cy - HIDDEN) * CELL + CELL / 2, t: 0, dur: 440, row: cy, col: cx, hit: false, attack: true });
+          play('whoosh');
+        }
+        if (s.attackLeft <= 0 && !s.rockets.some(r => r.attack)) {
+          s.attack = -1; s.repel = 0; s.held++; s.score += 500 * s.wave; play('held');
+          s.banner = { text: `Wave ${s.wave} survived! +${(500 * s.wave).toLocaleString()}`, t: 2000 };
         }
       }
       if (s.repel >= 0 && s.mode === 'play') {
         s.repel += ms;
-        if (s.repel > 1500) {
-          s.repel = -1; s.wave++; s.waveTotal = waveSeconds(s.wave) * 1000; s.waveT = s.waveTotal; s.hordeSeed++; s.horde = makeHorde(s.wave, s.hordeSeed);
+        if (s.repel > 1800) {
+          s.repel = -1; s.wave++; s.waveTotal = waveSeconds(s.wave) * 1000; s.waveT = s.waveTotal; s.milSeed++; s.mil = makeMilitants(s.wave, s.milSeed);
           s.banner = { text: `Wave ${s.wave}: they’re faster now`, t: 2200 };
         }
-      }
-      if (s.mode === 'breach') {
-        s.breach += ms; s.breachNext -= ms;
-        const rows = []; for (let y = 0; y < ROWS + HIDDEN; y++) if (s.board[y].some(Boolean)) rows.push(y);
-        if (s.breachNext <= 0 && rows.length && s.breach < 3600) {
-          s.breachNext = 170 + Math.random() * 120;
-          const y = rows[Math.floor(Math.random() * rows.length)], fi = s.horde[Math.floor(Math.random() * s.horde.length)], at = placeFighter(fi, 0);
-          s.rockets.push({ sx: at.x, sy: at.y - 12, tx: BX + 20 + Math.random() * (COLS * CELL - 40), ty: BY + (y - HIDDEN) * CELL + CELL / 2, t: 0, dur: 380, row: y, hit: false, breach: true });
-          play('whoosh');
-        }
-        if ((s.breach > 1200 && !rows.length && !s.rockets.length) || s.breach > 4600) finish(`Wave ${s.wave} broke through. The wall was ${s.breachWall} row${s.breachWall === 1 ? '' : 's'} high; the line was ${lv().goal}.`);
       }
       // line clears and rockets
       if (s.clearing && active) {
         const c = s.clearing; c.t += ms;
         if (c.t >= c.dur) {
-          const n = c.rows.length, rockets = c.rocket.filter(Boolean).length;
+          const n = c.rows.length, rockets = c.rocket.filter(Boolean).length; // rockets = rows in one colour
           s.board = s.board.filter((_, y) => !c.rows.includes(y)); while (s.board.length < ROWS + HIDDEN) s.board.unshift(Array(COLS).fill(0));
           s.lines += n; s.score += [0, 100, 300, 500, 800][n] * s.wave + rockets * 500 * s.wave;
           if (rockets) s.banner = { text: `Same-colour row! +${(rockets * 500 * s.wave).toLocaleString()}`, t: 1500 };
@@ -414,11 +465,13 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
           r.t += ms;
           if (r.t > 0 && r.t < r.dur && Math.random() < 0.5) { const k = r.t / r.dur, p = rocketPos(r, k); s.bits.push({ x: p.x, y: p.y, vx: 0, vy: -0.2, life: 0, max: 40, size: 5 + Math.random() * 3, color: '', smoke: true }); }
           if (!r.hit && r.t >= r.dur) {
-            r.hit = true; play('boom'); s.shake = reduced.current ? 0 : r.breach ? 10 : 8; s.flash = 0.25;
-            s.bursts.push({ x: r.tx, y: r.ty, t: 0, max: 36, size: r.breach ? 1 : 1.3 });
+            r.hit = true; play('boom'); s.shake = reduced.current ? 0 : r.big ? 14 : 8; s.flash = r.big ? 0.4 : 0.22;
+            s.bursts.push({ x: r.tx, y: r.ty, t: 0, max: r.big ? 46 : 34, size: r.big ? 1.9 : r.attack ? 0.7 : 1.15 });
+            if (r.big) for (let i = 0; i < 3; i++) s.bursts.push({ x: BX + 30 + i * 110, y: r.ty + (Math.random() - .5) * 10, t: -4 - i * 3, max: 38, size: 0.9 });
             const row = s.board[r.row] ?? [];
-            row.forEach((v, x) => { if (!v) return; for (let i = 0; i < 3; i++) s.bits.push({ x: BX + x * CELL + CELL / 2, y: r.ty, vx: (Math.random() - .5) * 7, vy: -2 - Math.random() * 5, life: 0, max: 50 + Math.random() * 30, size: 6 + Math.random() * 6, color: COLORS[v - 1] }); });
-            if (r.breach && s.board[r.row]) s.board[r.row] = s.board[r.row].map(() => 0);
+            const hitCols = r.attack ? [r.col!, r.col! + (Math.random() < 0.5 ? -1 : 1)].filter(x => x >= 0 && x < COLS) : row.map((_, x) => x);
+            hitCols.forEach(x => { const v = row[x]; if (!v) return; for (let i = 0; i < (r.attack ? 5 : 3); i++) s.bits.push({ x: BX + x * CELL + CELL / 2, y: r.ty, vx: (Math.random() - .5) * 7, vy: -2 - Math.random() * 5, life: 0, max: 50 + Math.random() * 30, size: 6 + Math.random() * 6, color: COLORS[v - 1] }); });
+            if (r.attack && s.board[r.row]) for (const x of hitCols) s.board[r.row][x] = 0; // knocks a hole in the wall
           }
         }
         s.rockets = s.rockets.filter(r => r.t < r.dur + 50);
@@ -435,22 +488,16 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       if (n < 0.98) { ctx.globalAlpha = 1; ctx.drawImage(A.scene[0], 0, 0, W, H); }
       if (n > 0.02) { ctx.globalAlpha = n; ctx.drawImage(A.scene[1], 0, 0, W, H); }
       ctx.globalAlpha = 1;
-      // the horde, with a paper dust cloud
-      const d = s.mode === 'breach' ? 0 : s.mode === 'menu' ? 1 : Math.max(0, s.waveT / s.waveTotal);
-      const fade = s.repel >= 0 ? Math.max(0, 1 - s.repel / 900) : 1;
-      if (s.horde.length && fade > 0) {
+      // the militants, with a paper dust cloud
+      const d = s.mode === 'menu' ? 1 : s.attack >= 0 ? 0 : s.repel >= 0 ? Math.min(1, s.repel / 1800) * 0.7 : Math.max(0, s.waveT / s.waveTotal);
+      const fade = s.repel >= 0 ? Math.max(0, 1 - s.repel / 1500) : 1;
+      if (s.mil.length && fade > 0) {
         const near = 1 - d; ctx.fillStyle = mix('#f3d9a8', '#5d4e6c', n); ctx.globalAlpha = 0.85 * fade;
-        for (let i = 0; i < 9; i++) { const x = 240 + (i - 4) * (22 + 40 * near), y = 72 + Math.pow(near, 1.2) * 62 - 4; ctx.beginPath(); ctx.arc(x + Math.sin(s.t * 0.05 + i) * 4, y, 8 + near * 10, 0, Math.PI * 2); ctx.fill(); }
+        for (let i = 0; i < 9; i++) { const x = 240 + (i - 4) * (22 + 40 * near), y = 74 + Math.pow(near, 1.15) * 66 - 6; ctx.beginPath(); ctx.arc(x + Math.sin(s.t * 0.05 + i) * 4, y, 8 + near * 12, 0, Math.PI * 2); ctx.fill(); }
         ctx.globalAlpha = 1;
-        const marching = s.mode === 'play' || s.mode === 'breach' || s.mode === 'ready';
-        for (const fi of s.horde) { const p = placeFighter(fi, d); drawFighter(ctx, fi, p.x, p.y, p.sc, marching ? s.t : 0, n, fade); }
+        const marching = s.mode === 'play' || s.mode === 'ready';
+        for (const fi of s.mil) { const p = placeFighter(fi, d); drawFighter(ctx, A.mil, fi, p.x, p.y, p.sc, marching ? s.t : 0, n, fade); }
       }
-      // hold line
-      const lineY = BY + (ROWS - L.goal) * CELL, wallH = s.board.length ? wallHeight() : 0, ok = wallH >= L.goal;
-      ctx.save(); ctx.strokeStyle = ok ? '#6fcf6a' : '#ff6b5a'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -s.t * 0.6;
-      ctx.beginPath(); ctx.moveTo(BX, lineY); ctx.lineTo(BX + COLS * CELL, lineY); ctx.stroke(); ctx.restore();
-      ctx.save(); shadow(ctx, 4, 1, 2); ctx.fillStyle = ok ? '#2f8a3a' : '#c0392b'; rr(ctx, BX + COLS * CELL - 74, lineY - 18, 72, 16, 3); ctx.fill(); noShadow(ctx);
-      ctx.fillStyle = '#fff'; ctx.font = '700 9.5px Merriweather, Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText(ok ? 'LINE REACHED' : 'HOLD LINE', BX + COLS * CELL - 38, lineY - 7); ctx.restore();
       // locked blocks
       ctx.save(); ctx.beginPath(); ctx.rect(BX - 6, BY - 4, COLS * CELL + 12, ROWS * CELL + 10); ctx.clip();
       const sprites = A.blocks[n > 0.5 ? 1 : 0];
@@ -458,13 +505,11 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       for (let y = HIDDEN; y < ROWS + HIDDEN; y++) {
         const idx = clr ? clr.rows.indexOf(y) : -1;
         if (idx >= 0) {
-          const rocketRow = clr!.rocket[idx], rk = s.rockets.find(r => r.row === y && !r.breach);
-          if (rocketRow && rk?.hit) continue; // blown away
-          if (!rocketRow) { const k = clr!.t / clr!.dur; ctx.globalAlpha = 1 - k; }
+          const rk = s.rockets.find(r => r.row === y && !r.attack);
+          if (!rk || rk.hit) continue; // blown away
         }
         for (let x = 0; x < COLS; x++) { const v = s.board[y]?.[x]; if (v) ctx.drawImage(sprites[v - 1], BX + x * CELL - 4, BY + (y - HIDDEN) * CELL - 3); }
-        if (idx >= 0 && !clr!.rocket[idx]) { ctx.globalAlpha = 0.7 * (1 - clr!.t / clr!.dur); ctx.fillStyle = '#fffbe8'; ctx.fillRect(BX, BY + (y - HIDDEN) * CELL, COLS * CELL, CELL); }
-        if (idx >= 0 && clr!.rocket[idx]) { ctx.globalAlpha = 0.3 + 0.3 * Math.sin(s.t * 0.9); ctx.fillStyle = '#ff3b2f'; ctx.fillRect(BX, BY + (y - HIDDEN) * CELL, COLS * CELL, CELL); } // target warning
+        if (idx >= 0) { ctx.globalAlpha = 0.3 + 0.3 * Math.sin(s.t * 0.9); ctx.fillStyle = '#ff3b2f'; ctx.fillRect(BX, BY + (y - HIDDEN) * CELL, COLS * CELL, CELL); } // target warning
         ctx.globalAlpha = 1;
       }
       // ghost + falling piece
@@ -480,13 +525,14 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       const ink = mix('#2a2420', '#f1ead8', n), mute = mix('#8a7c6c', '#a59cb8', n);
       const title = (t: string, y: number) => { ctx.fillStyle = mute; ctx.font = '700 10.5px Merriweather, Georgia, serif'; ctx.textAlign = 'left'; ctx.fillText(t, PX + 12, y + 19); };
       const [c1, c2, c3, c4] = CARDS;
-      title(`WAVE ${s.wave} · HORDE`, c1[0]);
-      const secs = Math.max(0, Math.ceil(s.waveT / 1000)), urgent = secs <= 15 && s.mode === 'play';
-      ctx.fillStyle = urgent ? '#d8342a' : ink; ctx.font = '900 30px Merriweather, Georgia, serif'; ctx.fillText(s.mode === 'breach' ? 'Here!' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, PX + 12, c1[0] + 56);
+      title(`WAVE ${s.wave} · MILITANTS`, c1[0]);
+      const secs = Math.max(0, Math.ceil(s.waveT / 1000)), urgent = secs <= 15 && s.mode === 'play' && s.attack < 0 && s.repel < 0;
+      ctx.fillStyle = urgent ? '#d8342a' : ink; ctx.font = '900 30px Merriweather, Georgia, serif';
+      ctx.fillText(s.attack >= 0 ? 'Attack!' : s.repel >= 0 ? 'Retreat' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, PX + 12, c1[0] + 56);
       ctx.fillStyle = mix('#ece2cf', '#3e3858', n); rr(ctx, PX + 12, c1[0] + 66, PW - 24, 8, 4); ctx.fill();
-      ctx.fillStyle = urgent ? '#d8342a' : '#c97b2a'; rr(ctx, PX + 12, c1[0] + 66, Math.max(8, (PW - 24) * (1 - d)), 8, 4); ctx.fill();
-      ctx.fillStyle = mute; ctx.font = '700 10.5px Merriweather, Georgia, serif'; ctx.fillText('Wall', PX + 12, c1[0] + 96);
-      ctx.fillStyle = ok ? '#2f8a3a' : ink; ctx.font = '900 15px Merriweather, Georgia, serif'; ctx.fillText(`${wallH} / ${L.goal} rows`, PX + 12, c1[0] + 115);
+      ctx.fillStyle = urgent || s.attack >= 0 ? '#d8342a' : '#c97b2a'; rr(ctx, PX + 12, c1[0] + 66, Math.max(8, (PW - 24) * (1 - d)), 8, 4); ctx.fill();
+      ctx.fillStyle = mute; ctx.font = '700 10.5px Merriweather, Georgia, serif'; ctx.fillText('When they arrive', PX + 12, c1[0] + 96);
+      ctx.fillStyle = ink; ctx.font = '900 15px Merriweather, Georgia, serif'; ctx.fillText(`${Math.min(8, 2 + s.wave)} rockets`, PX + 12, c1[0] + 115);
       const mini = (p: Next, cx: number, cy: number, size: number) => {
         const cs = cellsOf(p.k, 0), xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
         const w = (Math.max(...xs) - Math.min(...xs) + 1) * size, h = (Math.max(...ys) - Math.min(...ys) + 1) * size;
@@ -499,7 +545,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       title('SCORE', c4[0]);
       ctx.fillStyle = ink; ctx.font = '900 26px Merriweather, Georgia, serif'; ctx.fillText(s.score.toLocaleString(), PX + 12, c4[0] + 52);
       ctx.font = '700 11.5px Merriweather, Georgia, serif'; ctx.fillStyle = mute;
-      ctx.fillText(`Lines ${s.lines}`, PX + 12, c4[0] + 80); ctx.fillText(`Waves held ${s.held}`, PX + 12, c4[0] + 100);
+      ctx.fillText(`Lines ${s.lines}`, PX + 12, c4[0] + 80); ctx.fillText(`Waves survived ${s.held}`, PX + 12, c4[0] + 100);
       ctx.fillText(`Best ${(bestRef.current[s.level] ?? 0).toLocaleString()}`, PX + 12, c4[0] + 120);
       ctx.fillText(`${L.name} · ${L.tag}`, PX + 12, c4[0] + 146);
       // rockets, bursts, debris
@@ -510,10 +556,10 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       for (const p of s.bits) if (!p.smoke) { ctx.globalAlpha = 1 - p.life / p.max; ctx.fillStyle = p.color; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.life * 0.2); ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7); ctx.restore(); }
       ctx.globalAlpha = 1;
       // banner (paper ribbon over the board)
-      if (s.banner.t > 0 && (s.mode === 'play' || s.mode === 'breach' || s.mode === 'ready')) {
+      if (s.banner.t > 0 && (s.mode === 'play' || s.mode === 'ready')) {
         const a = Math.min(1, s.banner.t / 300); ctx.globalAlpha = a; ctx.save(); shadow(ctx, 8, 2, 4);
         ctx.font = '900 14px Merriweather, Georgia, serif'; const tw = Math.min(COLS * CELL - 10, ctx.measureText(s.banner.text).width + 28);
-        ctx.fillStyle = s.mode === 'breach' ? '#c0392b' : '#0e6462'; const bx = BX + COLS * CELL / 2 - tw / 2, by = BY + 40;
+        ctx.fillStyle = s.attack >= 0 ? '#c0392b' : '#0e6462'; const bx = BX + COLS * CELL / 2 - tw / 2, by = BY + 40;
         ctx.fillRect(bx, by, tw, 30); noShadow(ctx);
         ctx.fillStyle = '#fffdf6'; ctx.textAlign = 'center'; ctx.fillText(s.banner.text, BX + COLS * CELL / 2, by + 20, COLS * CELL - 24); ctx.restore(); ctx.globalAlpha = 1;
       }
@@ -582,7 +628,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
   });
 
   const L = LEVELS[level];
-  const shareText = `I scored ${result.score.toLocaleString()} in Siege & Stack (${L.name}) and held off ${result.waves} wave${result.waves === 1 ? '' : 's'}. Can you beat it?`;
+  const shareText = `I scored ${result.score.toLocaleString()} in Siege & Stack (${L.name}) and survived ${result.waves} wave${result.waves === 1 ? '' : 's'} of militants. Can you beat it?`;
   const enc = encodeURIComponent;
   return (
     <div className="ss">
@@ -593,25 +639,25 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
         {mode === 'menu' && (
           <div className="ft-overlay">
             <h2>Siege &amp; Stack</h2>
-            <p>Build the fort wall before the horde arrives: when the timer runs out, it must reach the hold line. Only solid rows count (6 or more blocks). A row in one colour draws a rocket that blows it up, for bonus points.</p>
+            <p>Militants are crossing the desert. Every row you complete draws one of their rockets, which blows it up. A row in one colour makes a bigger blast and scores a bonus. When the timer runs out they attack the top of your wall, then fall back, and the next wave is faster. Don’t let the wall reach the top.</p>
             <div className="ft-cities">
               {(Object.keys(LEVELS) as Level[]).map(l => (
                 <button key={l} className={`ft-city ss-${l}`} onClick={() => start(l)}>
-                  <strong>{LEVELS[l].name}</strong><span>{LEVELS[l].tag}</span><small>Hold line {LEVELS[l].goal} rows · Your best: {(best[l] ?? 0).toLocaleString()}</small>
+                  <strong>{LEVELS[l].name}</strong><span>{LEVELS[l].tag}</span><small>Your best: {(best[l] ?? 0).toLocaleString()}</small>
                 </button>))}
             </div>
             <p className="ft-keys"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> rotate · <kbd>↓</kbd> faster · <kbd>Space</kbd> drop · <kbd>C</kbd> hold</p>
           </div>
         )}
-        {mode === 'ready' && <div className="ft-overlay ss-ready"><p><strong>{L.name}</strong> · {L.tag} · hold line {L.goal} rows</p>
+        {mode === 'ready' && <div className="ft-overlay ss-ready"><p><strong>{L.name}</strong> · {L.tag}</p>
           <button className="btn" onClick={go}>Start</button><p className="ft-tap">or press <kbd>Space</kbd></p>
           <button className="ft-back" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>← Change level</button></div>}
         {mode === 'paused' && <div className="ft-overlay ft-over"><h2>Paused</h2><div className="ft-btns"><button className="btn" onClick={() => pause(false)}>Resume</button><button className="btn ghost" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>Quit</button></div></div>}
         {mode === 'over' && (
           <div className="ft-overlay ft-over">
-            <h2>{newBest ? 'New personal best!' : 'The fort fell'}</h2>
+            <h2>{newBest ? 'New personal best!' : 'The wall is full'}</h2>
             <p>{result.why}</p>
-            <div className="ft-scores"><div><span>Score</span><strong>{result.score.toLocaleString()}</strong></div><div><span>Best · {L.name}</span><strong>{(best[level] ?? result.score).toLocaleString()}</strong></div><div><span>Waves held</span><strong>{result.waves}</strong></div></div>
+            <div className="ft-scores"><div><span>Score</span><strong>{result.score.toLocaleString()}</strong></div><div><span>Best · {L.name}</span><strong>{(best[level] ?? result.score).toLocaleString()}</strong></div><div><span>Waves survived</span><strong>{result.waves}</strong></div></div>
             <div className="ft-btns">
               <button className="btn" onClick={() => start(level)}>Play again</button>
               <button className="btn ghost" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>Change level</button>

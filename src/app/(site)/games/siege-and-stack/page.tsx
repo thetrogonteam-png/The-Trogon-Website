@@ -6,7 +6,7 @@ import { q } from '@/lib/db';
 import { SITE } from '@/lib/config';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Siege & Stack', description: 'Build the fort wall before the horde arrives. A game from The Trogon.', openGraph: { images: [{ url: '/games/siege-card.png' }] } };
+export const metadata = { title: 'Siege & Stack', description: 'Build the fort wall and survive the militant waves. A game from The Trogon.', openGraph: { images: [{ url: '/games/siege-card.png' }] } };
 
 export default async function SiegePage() {
   const user = await currentUser();
@@ -14,7 +14,7 @@ export default async function SiegePage() {
   return (<>
     <Header active="games" />
     <main id="main" className="wrap ft-page">
-      <div className="ft-head"><p className="kicker">Games</p><h1>Siege &amp; Stack</h1><p>The horde is coming across the desert. Stack the fort wall past the hold line before the timer runs out, and watch out for rows in a single colour.</p></div>
+      <div className="ft-head"><p className="kicker">Games</p><h1>Siege &amp; Stack</h1><p>Militants are coming across the desert. Build the fort wall, clear rows, and survive wave after wave.</p></div>
       {user ? <SiegeStack initialBest={best} shareUrl={`${SITE.url}/games/siege-and-stack`} /> : (
         <div className="ft-locked">
           <img src="/games/siege-card.png" alt="Siege & Stack: a paper fort wall built from coloured blocks in the desert" />

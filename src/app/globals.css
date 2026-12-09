@@ -525,3 +525,4 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 .ss-pad button:last-child { font-size: 14px; }
 @media (pointer: coarse) { .ss-pad { display: grid; } .ss-stage { width: min(480px, 100%, calc((100svh - 84px) * 0.6316)); } .ss { scroll-margin-top: 6px; } }
 .hp-games-list { display: grid; gap: 10px; }
+.ss-stage .ft-overlay:not(.ss-ready) { background: rgba(24,16,10,.66); }
