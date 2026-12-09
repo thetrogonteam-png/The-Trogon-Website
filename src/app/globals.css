@@ -612,7 +612,7 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 
 
 /* The divider under the headline: thicker, in the logo's teal */
-.tr-rule.head { border-top-width: 3px; }
+.tr-rule.head { border-top-width: 2px; }
 /* A divider under the first picture of every article (also shown in the editor) */
 .prose > figure:not(figure ~ figure)::after, .tiptap > :is(.node-figure, .node-gallery):not(:is(.node-figure, .node-gallery) ~ :is(.node-figure, .node-gallery))::after { content: ''; display: block; border-top: 2px solid var(--teal); margin-top: 14px; }
-@media print { .tr-rule.head { border-top-width: 2.25pt; } .prose > figure:not(figure ~ figure)::after { border-top-width: 1.5pt; margin-top: 8pt; } }
+@media print { .tr-rule.head { border-top-width: 1.5pt; } .prose > figure:not(figure ~ figure)::after { border-top-width: 1.5pt; margin-top: 8pt; } }

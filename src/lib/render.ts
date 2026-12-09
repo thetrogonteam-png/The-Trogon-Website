@@ -58,7 +58,8 @@ function embedFor(rawUrl: string): string {
 
 /** Turns stored HTML into display HTML: embeds, file cards, numbered footnotes, responsive images. */
 export function renderArticle(html: string) {
-  let out = html;
+  // Sign-offs typed into older articles are dropped: every article now gets the closing note from Settings.
+  let out = html.replace(/<aside class="signoff">[\s\S]*?<\/aside>/g, '');
   let hasTweet = false;
   const attr = (attrs: string, k: string) => (attrs.match(new RegExp(`${k}="([^"]*)"`))?.[1] || '').replace(/&amp;/g, '&');
   out = out.replace(/<div class="embed"([^>]*)><\/div>/g, (_m, attrs) => {
