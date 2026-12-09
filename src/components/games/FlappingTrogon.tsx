@@ -311,12 +311,40 @@ function drawCarShape(ctx: CanvasRenderingContext2D, car: Car, cx: number, base:
   }
   // lights: headlights at the front, tail lights at the back; beams at night
   ctx.fillStyle = '#fff6c8'; ctx.fillRect(car.kind === 'limo' ? 33 : 32, -11, 5, 2.5); ctx.fillStyle = '#e8342b'; ctx.fillRect(car.kind === 'super' ? -36 : -34, -10, 3, 3);
-  if (main && night > 0.3) { ctx.globalAlpha = 0.35 * night; ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.moveTo(37, -10); ctx.lineTo(95, -16); ctx.lineTo(95, 2); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; }
+  if (main && night > 0.3) { // soft, blurry headlight beam fading into the dark
+    ctx.save(); ctx.filter = 'blur(5px)'; ctx.globalAlpha = 0.55 * night;
+    const beam = ctx.createLinearGradient(36, 0, 110, 0); beam.addColorStop(0, 'rgba(255,243,176,.9)'); beam.addColorStop(1, 'rgba(255,243,176,0)');
+    ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(36, -12); ctx.lineTo(110, -22); ctx.lineTo(110, 6); ctx.lineTo(36, -7); ctx.closePath(); ctx.fill();
+    const glow = ctx.createRadialGradient(38, -10, 0, 38, -10, 12); glow.addColorStop(0, 'rgba(255,250,215,1)'); glow.addColorStop(1, 'rgba(255,250,215,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(38, -10, 12, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
   for (const wx of wheels) { // spinning rims
     ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(wx, -r + 1, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = rim; ctx.lineWidth = 1.6; const a = t * 1.6;
     for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(wx + Math.cos(a + k * 2.09) * r * 0.65, -r + 1 + Math.sin(a + k * 2.09) * r * 0.65); ctx.lineTo(wx - Math.cos(a + k * 2.09) * r * 0.65, -r + 1 - Math.sin(a + k * 2.09) * r * 0.65); ctx.stroke(); }
   }
+  ctx.restore();
+}
+
+/* ---------- Jerusalem: Israeli flags waving along the foreground wall ---------- */
+function drawFlag(ctx: CanvasRenderingContext2D, x: number, t: number, night: number) {
+  const top = GROUND - 96, fw = 58, fh = 40, cols = 14, blue = mix('#0038b8', '#22346e', night * 0.6), white = mix('#ffffff', '#a9aec8', night * 0.6);
+  ctx.save(); shadow(ctx, 5, 2, 3, 'rgba(30,20,10,.35)');
+  ctx.fillStyle = mix('#d9d4c8', '#6c6880', night); ctx.fillRect(x - 2, top - 4, 4, 100); // pole
+  ctx.beginPath(); ctx.arc(x, top - 5, 3, 0, Math.PI * 2); ctx.fill(); noShadow(ctx);
+  // the cloth, cut into thin vertical strips that each ride a travelling wave
+  const wave = (i: number) => Math.sin(t * 0.12 - i * 0.55) * (1.2 + i * 0.32);
+  for (let i = 0; i < cols; i++) {
+    const sx = x + 1.5 + (i * fw) / cols, sw = fw / cols + 0.6, dy = wave(i), shade = 0.9 + 0.1 * Math.cos(t * 0.12 - i * 0.55);
+    const y0 = top + dy;
+    ctx.globalAlpha = 1; ctx.fillStyle = white; ctx.fillRect(sx, y0, sw, fh);
+    ctx.fillStyle = blue; ctx.fillRect(sx, y0 + 4.5, sw, 5); ctx.fillRect(sx, y0 + fh - 9.5, sw, 5); // the two stripes
+    if (shade < 1) { ctx.fillStyle = `rgba(0,0,30,${(1 - shade) * 1.6})`; ctx.fillRect(sx, y0, sw, fh); }
+  }
+  // Star of David, riding the wave at the middle of the flag
+  const mid = Math.floor(cols / 2), cx = x + 1.5 + fw / 2, cy = top + fh / 2 + wave(mid);
+  ctx.strokeStyle = blue; ctx.lineWidth = 1.6;
+  for (const rot of [0, Math.PI]) { ctx.beginPath(); for (let k = 0; k < 3; k++) { const a = rot - Math.PI / 2 + k * (Math.PI * 2 / 3); ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * 8, cy + Math.sin(a) * 8); } ctx.closePath(); ctx.stroke(); }
   ctx.restore();
 }
 
@@ -563,6 +591,7 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
       if (c === 'dubai') { ctx.fillStyle = n > 0.5 ? '#c9b26a' : '#f4d35e'; for (let x = go - 48; x < W; x += 48) ctx.fillRect(x, GROUND + 40, 26, 5); }
       else { ctx.fillStyle = mix(c === 'jerusalem' ? '#dcb877' : '#6a5c52', c === 'jerusalem' ? '#454060' : '#231c1a', n); for (let x = go - 48; x < W + 48; x += 48) { ctx.fillRect(x + 4, GROUND + 16, 40, 22); ctx.fillRect(x + 28, GROUND + 46, 40, 22); } }
       if (c === 'dubai') for (const lane of [0, 1]) for (const car of s.cars) if (car.lane === lane) drawCar(ctx, car, s.t, n);
+      if (c === 'jerusalem') { const fo = -(s.dist % 240); for (let x = fo - 240; x < W + 60; x += 240) drawFlag(ctx, x + 90, s.t, n); }
       if (c === 'tehran') { ctx.fillStyle = n > 0.5 ? '#141010' : '#3a302c'; const r = rng(11); for (let i = 0; i < 12; i++) { const x = ((r() * W * 2 - s.dist) % (W + 40) + W + 40) % (W + 40) - 20; ctx.beginPath(); ctx.moveTo(x, GROUND + 12 + r() * 50); ctx.lineTo(x + 8 + r() * 8, GROUND + 6 + r() * 50); ctx.lineTo(x + 14, GROUND + 16 + r() * 50); ctx.fill(); } }
       // sparks & debris (little paper bits)
       for (const p of s.parts) if (p.kind !== 'smoke') { ctx.globalAlpha = 1 - p.life / p.max; ctx.fillStyle = p.color; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.life * 0.2); ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7); ctx.restore(); }

@@ -71,6 +71,7 @@ export default async function ArticlePage({ params, searchParams }: P) {
       <style>{`@media print { @page { @top-left { content: "${printDate}"; } @top-right { content: "${post.issue_number ? `Issue #${post.issue_number}` : ''}"; } } @page :first { @top-left { content: none; border: 0; } @top-right { content: none; border: 0; } } }`}</style>
       <article className="article tr">
         <div className="print-mast" aria-hidden="true"><img src="/brand/logo.png" alt="" /></div>
+        <p className="tr-intro" dangerouslySetInnerHTML={{ __html: INTRO_HTML }} />
         <div className="tr-date">
           <strong><LocalTime iso={date} /></strong>
           {post.issue_number && <strong className="tr-issue">Issue #{post.issue_number}</strong>}
@@ -92,7 +93,6 @@ export default async function ArticlePage({ params, searchParams }: P) {
           </figure>
         )}
         <hr className="tr-rule" />
-        <p className="tr-intro" dangerouslySetInnerHTML={{ __html: INTRO_HTML }} />
         <div className={`prose ${acc.open ? '' : 'paywalled'}`} dangerouslySetInnerHTML={{ __html: html }} />
         {acc.open && <div className="tr-outro">{OUTRO_HTML.map((l, i) => <p key={i} dangerouslySetInnerHTML={{ __html: l }} />)}</div>}
         {!acc.open && (
