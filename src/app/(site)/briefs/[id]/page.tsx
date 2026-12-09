@@ -22,7 +22,7 @@ export default async function BriefPage({ params }: P) {
       <article className="article">
         <p className="kicker"><Link href="/briefs">Middle East Briefs</Link></p>
         <h1 className="hed hed-xl">{b.title}</h1>
-        <div className="byline"><span><LocalTime iso={b.published_at} /> · <LocalTime iso={b.published_at} f="time" /></span></div>
+        <div className="byline"><span>{b.when}</span></div>
         <div className="prose" dangerouslySetInnerHTML={{ __html: briefHtml(b.body) }} />
         <ShareBar url={`${SITE.url}/briefs/${b.id}`} title={b.title} />
       </article>

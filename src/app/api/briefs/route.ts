@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { one } from '@/lib/db';
 import { briefApiKey } from '@/lib/settings';
+import { cleanBrief, PART_TIME } from '@/lib/briefClean';
 
 /**
  * Your brief script posts here:  POST /api/briefs
@@ -15,11 +16,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const b = await req.json().catch(() => null);
-  const body = String(b?.body || b?.text || '').trim();
-  if (!body) return NextResponse.json({ error: 'body is required' }, { status: 400 });
+  const raw = String(b?.body || b?.text || '').trim();
+  if (!raw) return NextResponse.json({ error: 'body is required' }, { status: 400 });
+  const c = cleanBrief(raw); const body = c.body; // same clean-up as pasting in the dashboard
   const title = String(b?.title || '').trim() || defaultTitle(body);
-  const at = b?.published_at && !isNaN(Date.parse(b.published_at)) ? new Date(b.published_at) : new Date();
-  const row = await one<{ id: number }>(`INSERT INTO briefs (title, body, published_at, source) VALUES ($1,$2,$3,'api') RETURNING id`, [title.slice(0, 200), body.slice(0, 20000), at]);
+  const part = c.part ?? (Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Jerusalem' })) < 12 ? 'morning' : 'afternoon');
+  const row = c.date
+    ? await one<{ id: number }>(`INSERT INTO briefs (title, body, day_part, published_at, source) VALUES ($1,$2,$3,$4::timestamp AT TIME ZONE 'Asia/Jerusalem','api') RETURNING id`, [title.slice(0, 200), body.slice(0, 20000), part, `${c.date} ${PART_TIME[part]}`])
+    : await one<{ id: number }>(`INSERT INTO briefs (title, body, day_part, published_at, source) VALUES ($1,$2,$3,$4,'api') RETURNING id`, [title.slice(0, 200), body.slice(0, 20000), part, b?.published_at && !isNaN(Date.parse(b.published_at)) ? new Date(b.published_at) : new Date()]);
   return NextResponse.json({ ok: true, id: row!.id });
 }
 function defaultTitle(body: string) {

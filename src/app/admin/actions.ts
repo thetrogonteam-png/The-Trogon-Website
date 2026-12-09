@@ -1,4 +1,5 @@
 'use server';
+import { cleanBrief, PART_TIME, type DayPart } from '@/lib/briefClean';
 import crypto from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -83,12 +84,15 @@ export async function saveBrief(fd: FormData) {
   await guard();
   const id = Number(fd.get('id')) || null;
   const title = String(fd.get('title') || '').trim().slice(0, 200);
-  const body = String(fd.get('body') || '').trim();
-  const when = String(fd.get('published_at') || '');
-  const at = when && !isNaN(Date.parse(when)) ? { t: new Date(when).toISOString() } : null; // exact time from your browser
+  const c = cleanBrief(String(fd.get('body') || ''));
+  const body = c.body;
+  // The day comes from the date line (or the date field); the time is just "Morning" or "Afternoon".
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(fd.get('date'))) ? String(fd.get('date')) : c.date;
+  const part: DayPart = fd.get('part') === 'afternoon' ? 'afternoon' : fd.get('part') === 'morning' ? 'morning' : c.part ?? 'morning';
   if (!title || !body) redirect('/admin/briefs?e=1');
-  if (id) await q(`UPDATE briefs SET title=$2, body=$3, published_at=COALESCE($4, published_at) WHERE id=$1`, [id, title, body, at?.t || null]);
-  else await q(`INSERT INTO briefs (title, body, published_at) VALUES ($1,$2,COALESCE($3, now()))`, [title, body, at?.t || null]);
+  const at = date ? `${date} ${PART_TIME[part]}` : null;
+  if (id) await q(`UPDATE briefs SET title=$2, body=$3, day_part=$5, published_at=COALESCE($4::timestamp AT TIME ZONE 'Asia/Jerusalem', published_at) WHERE id=$1`, [id, title, body, at, part]);
+  else await q(`INSERT INTO briefs (title, body, day_part, published_at) VALUES ($1,$2,$4,COALESCE($3::timestamp AT TIME ZONE 'Asia/Jerusalem', now()))`, [title, body, at, part]);
   revalidatePath('/admin/briefs'); revalidatePath('/');
   redirect('/admin/briefs?saved=1');
 }

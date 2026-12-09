@@ -1,0 +1,62 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import { cleanBrief, briefHtml, type DayPart } from '@/lib/briefClean';
+
+/** Copied WhatsApp text arrives as HTML with real bold; turn it back into *bold* WhatsApp text. */
+function htmlToText(html: string) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const walk = (n: Node): string => {
+    if (n.nodeType === Node.TEXT_NODE) return n.textContent || '';
+    if (!(n instanceof HTMLElement)) return '';
+    const tag = n.tagName;
+    if (tag === 'BR') return '\n';
+    if (tag === 'STYLE' || tag === 'SCRIPT') return '';
+    let inner = Array.from(n.childNodes).map(walk).join('');
+    const w = n.style?.fontWeight;
+    const bold = tag === 'B' || tag === 'STRONG' || w === 'bold' || Number(w) >= 600;
+    if (bold && inner.trim()) { const lead = inner.match(/^\s*/)![0], trail = inner.match(/\s*$/)![0]; inner = `${lead}*${inner.trim().replace(/\*/g, '')}*${trail}`; }
+    if (/^(P|DIV|LI|H[1-6]|TR)$/.test(tag)) inner += '\n';
+    return inner;
+  };
+  return walk(doc.body).replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+export function BriefForm({ action, editing, today }: { action: (fd: FormData) => void; editing: { id: number; title: string; body: string; date: string; part: DayPart } | null; today: string }) {
+  const [body, setBody] = useState(editing?.body ?? '');
+  const [date, setDate] = useState(editing?.date ?? today);
+  const [part, setPart] = useState<DayPart>(editing?.part ?? (new Date().getHours() < 12 ? 'morning' : 'afternoon'));
+  const [found, setFound] = useState<string | null>(null);
+  const paste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const html = e.clipboardData.getData('text/html'), plain = e.clipboardData.getData('text/plain');
+    const raw = html ? htmlToText(html) : plain; if (!raw.trim()) return;
+    e.preventDefault();
+    const c = cleanBrief(raw);
+    setBody(c.body);
+    if (c.date) { setDate(c.date); if (c.part) setPart(c.part); setFound(`Time taken from the brief: ${new Date(c.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}, ${c.part === 'afternoon' ? 'Afternoon' : 'Morning'}.`); }
+    else setFound('No date line found: using today. Pick Morning or Afternoon below.');
+  };
+  return (
+    <form action={action} className="panel">
+      <h2>{editing ? 'Edit brief' : 'Add a brief'}</h2>
+      {editing && <input type="hidden" name="id" value={editing.id} />}
+      <div className="form-row"><label className="lbl" htmlFor="bt">Title</label><input id="bt" className="field" name="title" defaultValue={editing?.title} placeholder="e.g. Eisenkot moves to oust Netanyahu" required /></div>
+      <div className="brief-grid">
+        <div className="form-row"><label className="lbl" htmlFor="bb">Paste the brief</label>
+          <textarea id="bb" className="field" name="body" rows={14} value={body} onChange={e => setBody(e.target.value)} onPaste={paste} required
+            placeholder={'Paste the whole brief as you post it on WhatsApp, 🚨 line, 🗞️ sources and all.\nThe title line, sources and promo are removed, the notes become bullets, bold stays bold, and the date line sets the time.'} />
+          {found && <p className="help">{found}</p>}
+        </div>
+        <div className="form-row"><span className="lbl">Preview</span>
+          <div className="brief-preview">{body.trim() ? <div className="brief-body" dangerouslySetInnerHTML={{ __html: briefHtml(body) }} /> : <p className="help">The cleaned brief shows here.</p>}</div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div className="form-row" style={{ margin: 0 }}><label className="lbl" htmlFor="bd">Date</label><input id="bd" type="date" className="field" name="date" value={date} onChange={e => e.target.value && setDate(e.target.value)} /></div>
+        <div className="form-row" style={{ margin: 0 }}><span className="lbl">Time</span>
+          <div className="seg">{(['morning', 'afternoon'] as const).map(p => <label key={p} className={part === p ? 'on' : ''}><input type="radio" name="part" value={p} checked={part === p} onChange={() => setPart(p)} />{p === 'morning' ? 'Morning' : 'Afternoon'}</label>)}</div></div>
+        <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}><button className="abtn primary">{editing ? 'Save changes' : 'Publish brief'}</button>{editing && <Link className="abtn" href="/admin/briefs">Cancel</Link>}</div>
+      </div>
+    </form>
+  );
+}

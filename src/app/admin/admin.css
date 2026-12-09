@@ -239,3 +239,10 @@
 .ed-issue input { width: 64px; padding: 4px 6px; border: 1px solid var(--a-line); border-radius: 6px; font: inherit; background: var(--paper); color: inherit; }
 .ed-head-rule { border: 0; border-top: 2px solid var(--teal); margin: 12px 0 18px; }
 .nv img { border: 2px solid var(--teal); box-sizing: border-box; }
+.brief-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 900px) { .brief-grid { grid-template-columns: 1fr; } }
+.brief-preview { border: 1px solid var(--a-line); border-radius: 8px; padding: 12px 16px; min-height: 290px; max-height: 420px; overflow: auto; background: var(--paper); font: 15px/1.55 var(--body); }
+.brief-preview ul { padding-left: 1.2em; margin: 0; } .brief-preview li { margin: 0 0 .6em; } .brief-preview p { margin: 0 0 .8em; }
+.seg { display: inline-flex; border: 1px solid var(--a-line); border-radius: 8px; overflow: hidden; }
+.seg label { padding: 8px 14px; cursor: pointer; font: 600 13px var(--sans); } .seg label.on { background: var(--teal); color: #fff; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
