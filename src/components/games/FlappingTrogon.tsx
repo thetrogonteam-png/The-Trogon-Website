@@ -278,16 +278,9 @@ function newCar(lane: 0 | 1): Car {
   const st = CAR_STYLES[Math.floor(Math.random() * CAR_STYLES.length)], fast = st.kind === 'super' ? 1.6 : 0;
   return lane === 0 ? { x: W + 140, lane, vx: -(13 + fast * 2 + Math.random() * 3), ...st } : { x: -140, lane, vx: 10 + fast * 2 + Math.random() * 3, ...st }; // they fly by
 }
-/** A speeding car: speed lines, a fading motion trail, then the car itself stretched a little. */
+/** A speeding car: a fading motion trail, then the car itself stretched a little. */
 function drawCar(ctx: CanvasRenderingContext2D, car: Car, t: number, night: number) {
   const base = car.lane === 0 ? GROUND + 33 : GROUND + 76, sc = car.lane === 0 ? 1.08 : 1.3, dir = Math.sign(car.vx);
-  ctx.save(); ctx.lineCap = 'round';
-  for (let i = 0; i < 5; i++) { // speed lines streaming off the back
-    const len = 50 + ((i * 37 + Math.floor(t)) % 5) * 14, y = base - (4 + i * 5) * sc, x0 = car.x - dir * (34 * sc + 6 + (i % 2) * 10);
-    ctx.strokeStyle = night > 0.5 ? `rgba(255,236,170,${0.5 - i * 0.07})` : `rgba(255,255,255,${0.75 - i * 0.1})`; ctx.lineWidth = i % 2 ? 1.6 : 2.4;
-    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 - dir * len, y); ctx.stroke();
-  }
-  ctx.restore();
   for (let k = 4; k >= 1; k--) { ctx.globalAlpha = 0.09 * (5 - k); drawCarShape(ctx, car, car.x - dir * k * 13 * sc, base, sc, dir, t, night, 1.05, false); } // motion trail
   ctx.globalAlpha = 1; drawCarShape(ctx, car, car.x, base, sc, dir, t, night, 1.12, true);
 }
@@ -567,8 +560,8 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
       ctx.save(); shadow(ctx, 12, 0, -4, 'rgba(45,30,15,.3)'); ctx.fillStyle = col(c, 'ground', n); ctx.fillRect(-20, GROUND, W + 40, H - GROUND + 20); ctx.restore();
       ctx.fillStyle = col(c, 'groundEdge', n); ctx.fillRect(-20, GROUND, W + 40, 7);
       const go = -(s.dist % 48);
-      if (c === 'dubai') { ctx.fillStyle = n > 0.5 ? '#c9b26a' : '#f4d35e'; for (let x = go; x < W; x += 48) ctx.fillRect(x, GROUND + 40, 26, 5); }
-      else { ctx.fillStyle = mix(c === 'jerusalem' ? '#dcb877' : '#6a5c52', c === 'jerusalem' ? '#454060' : '#231c1a', n); for (let x = go; x < W + 48; x += 48) { ctx.fillRect(x + 4, GROUND + 16, 40, 22); ctx.fillRect(x + 28, GROUND + 46, 40, 22); } }
+      if (c === 'dubai') { ctx.fillStyle = n > 0.5 ? '#c9b26a' : '#f4d35e'; for (let x = go - 48; x < W; x += 48) ctx.fillRect(x, GROUND + 40, 26, 5); }
+      else { ctx.fillStyle = mix(c === 'jerusalem' ? '#dcb877' : '#6a5c52', c === 'jerusalem' ? '#454060' : '#231c1a', n); for (let x = go - 48; x < W + 48; x += 48) { ctx.fillRect(x + 4, GROUND + 16, 40, 22); ctx.fillRect(x + 28, GROUND + 46, 40, 22); } }
       if (c === 'dubai') for (const lane of [0, 1]) for (const car of s.cars) if (car.lane === lane) drawCar(ctx, car, s.t, n);
       if (c === 'tehran') { ctx.fillStyle = n > 0.5 ? '#141010' : '#3a302c'; const r = rng(11); for (let i = 0; i < 12; i++) { const x = ((r() * W * 2 - s.dist) % (W + 40) + W + 40) % (W + 40) - 20; ctx.beginPath(); ctx.moveTo(x, GROUND + 12 + r() * 50); ctx.lineTo(x + 8 + r() * 8, GROUND + 6 + r() * 50); ctx.lineTo(x + 14, GROUND + 16 + r() * 50); ctx.fill(); } }
       // sparks & debris (little paper bits)

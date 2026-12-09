@@ -12,7 +12,7 @@ export type Post = PostTeaser & {
   content_html: string; content_json: any; cover_image: string | null; cover_caption: string | null;
   status: 'draft' | 'scheduled' | 'published'; scheduled_at: string | null; updated_at: string; created_at: string;
   seo_title: string | null; seo_description: string | null; social_image: string | null;
-  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; source_id: string | null; display_date: string | null; cover_credit: string | null;
+  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; source_id: string | null; display_date: string | null; cover_credit: string | null; issue_number: number | null;
 };
 
 // The thumbnail is the preview image chosen when publishing, else the lead image, else the first picture.

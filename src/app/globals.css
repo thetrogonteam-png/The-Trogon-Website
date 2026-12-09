@@ -531,13 +531,15 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 
 /* ===== The Trogon layout (from the print newsletter): date line, teal rules, bold italic captions ===== */
 .print-mast { display: none; }
-.tr .tr-date { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 0 9px; border-bottom: 2px solid var(--teal); margin: 0 0 22px; }
+.tr .tr-date { display: flex; justify-content: flex-start; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 0 9px; border-bottom: 2px solid var(--teal); margin: 0 0 22px; }
 .tr .tr-date strong { font: 700 14.5px var(--head); color: var(--ink); padding-left: 2px; }
 .tr .tr-meta { display: flex; align-items: center; gap: 8px; font: 13px var(--head); color: var(--muted); }
 .tr .tr-meta .tools { display: flex; gap: 4px; align-items: center; }
 .tr .article-head { margin-bottom: 22px; }
 .tr .article-head .hed { font-size: clamp(31px, 4.6vw, 46px); line-height: 1.16; font-weight: 700; letter-spacing: -0.005em; }
 .tr .cover { margin: 0; }
+.tr .cover img, .tr .prose figure img { border: 2px solid var(--teal); box-sizing: border-box; }
+.tr .tr-date .tr-issue { margin-left: auto; padding-right: 2px; }
 .tr .cover figcaption { text-align: center; font: italic 700 14px/1.4 var(--head); color: var(--ink); margin-top: 7px; }
 .tr .cover .credit { text-align: center; font: 10.5px/1.3 var(--body); color: var(--muted); margin: 2px 0 0; }
 .tr-rule { border: 0; border-top: 2px solid var(--teal); margin: 16px 0 24px; }
@@ -557,7 +559,7 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
   @page { size: letter; margin: 0.8in 0.6in 0.75in;
     @top-left { font: 700 10pt Merriweather, Georgia, serif; color: #111; vertical-align: bottom; padding: 0 0 6pt 0.45in; border-bottom: 1.5pt solid #0e6462; }
     @top-center { content: ''; border-bottom: 1.5pt solid #0e6462; }
-    @top-right { content: ''; border-bottom: 1.5pt solid #0e6462; }
+    @top-right { font: 700 10pt Merriweather, Georgia, serif; color: #111; vertical-align: bottom; text-align: right; padding: 0 0.45in 6pt 0; border-bottom: 1.5pt solid #0e6462; }
     @bottom-center { content: ''; border-top: 1.5pt solid #0e6462; vertical-align: top; }
   }
   @page :first { margin-top: 0.45in; @top-left { content: none; border: 0; } @top-center { content: none; border: 0; } @top-right { content: none; border: 0; } }
@@ -568,7 +570,8 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
   .article.tr { max-width: none; padding: 0; margin: 0; }
   .print-mast { display: block; text-align: center; margin: 0 0 4pt; }
   .print-mast img { width: 3.9in; }
-  .tr .tr-date { margin: 0 0 14pt; padding: 0 0 5pt 0.45in; border-bottom: 1.5pt solid #0e6462; }
+  .tr .tr-date { margin: 0 0 14pt; padding: 0 0.45in 5pt 0.45in; border-bottom: 1.5pt solid #0e6462; }
+  .tr .cover img, .tr .prose figure img { border: 1.5pt solid #0e6462; }
   .tr .tr-date strong { font-size: 10pt; }
   .tr .article-head { margin: 0 0 14pt; }
   .tr .article-head .hed { font-size: 30pt; line-height: 1.2; }
@@ -589,3 +592,5 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
   .prose aside.signoff { column-span: all; break-inside: avoid; font-size: 10.5pt; }
   a { color: inherit; text-decoration: none; }
 }
+.tr .tr-date .tr-meta { margin-left: 14px; }
+.tr .tr-date strong:first-child + .tr-meta { margin-left: auto; }

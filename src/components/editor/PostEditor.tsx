@@ -11,9 +11,9 @@ export type EditorPost = {
   cover_image: string | null; cover_caption: string | null; status: 'draft' | 'scheduled' | 'published';
   published_at: string | null; scheduled_at: string | null; updated_at: string; pinned: boolean;
   seo_title: string | null; seo_description: string | null; social_image: string | null;
-  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; display_date: string | null; extra_sections: string[]; cover_credit: string | null;
+  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; display_date: string | null; extra_sections: string[]; cover_credit: string | null; issue_number: number | null;
 };
-type Meta = Pick<EditorPost, 'title' | 'subtitle' | 'section' | 'slug' | 'cover_image' | 'cover_caption' | 'seo_title' | 'seo_description' | 'social_image' | 'send_email' | 'send_push' | 'paid_only' | 'display_date' | 'extra_sections' | 'cover_credit'>;
+type Meta = Pick<EditorPost, 'title' | 'subtitle' | 'section' | 'slug' | 'cover_image' | 'cover_caption' | 'seo_title' | 'seo_description' | 'social_image' | 'send_email' | 'send_push' | 'paid_only' | 'display_date' | 'extra_sections' | 'cover_credit' | 'issue_number'>;
 type Props = { post: EditorPost; sections: { slug: string; name: string }[]; emailCount: number; pushCount: number; paidEnabled: boolean; emailReady: boolean; siteUrl: string };
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
 
@@ -51,8 +51,6 @@ function Toolbar({ editor, onImport }: { editor: Editor; onImport: () => void })
       <B on={s.h3} title="Subheading" label="H3" run={() => c().toggleHeading({ level: 3 }).run()} />
       <B on={s.q} title="Quote" label="“ ”" run={() => c().toggleBlockquote().run()} />
       <B on={s.pq} title="Pull quote" label="Pull quote" run={() => c().togglePullQuote().run()} />
-      <B title="Questions & Feedback box" label="Q&F box" run={() => c().insertQuestions().run()} />
-      <B title="Sign-off" label="Sign-off" run={() => c().insertSignOff().run()} />
       <B on={s.ul} title="Bulleted list" label="• List" run={() => c().toggleBulletList().run()} />
       <B on={s.ol} title="Numbered list" label="1. List" run={() => c().toggleOrderedList().run()} />
       <B title="Divider" label="—" run={() => c().setHorizontalRule().run()} />
@@ -82,7 +80,7 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
   const [meta, setMeta] = useState<Meta>({
     title: post.title, subtitle: post.subtitle, section: post.section, slug: post.slug.startsWith('draft-') ? '' : post.slug,
     cover_image: post.cover_image, cover_caption: post.cover_caption, seo_title: post.seo_title, seo_description: post.seo_description,
-    social_image: post.social_image, send_email: post.send_email, send_push: post.send_push, paid_only: post.paid_only, display_date: post.display_date, extra_sections: post.extra_sections ?? [], cover_credit: post.cover_credit,
+    social_image: post.social_image, send_email: post.send_email, send_push: post.send_push, paid_only: post.paid_only, display_date: post.display_date, extra_sections: post.extra_sections ?? [], cover_credit: post.cover_credit, issue_number: post.issue_number,
   });
   const [status, setStatus] = useState(post.status);
   const [save, setSave] = useState<SaveState>('saved');
@@ -178,6 +176,7 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
         <div className="ed-sec">
           <label className="sr-only" htmlFor="ed-section">Section</label>
           <select id="ed-section" value={meta.section} onChange={e => { set('section', e.target.value); set('extra_sections', meta.extra_sections.filter(x => x !== e.target.value)); }}>{sections.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}</select>
+          <label className="ed-issue">Issue #<input type="number" min={1} value={meta.issue_number ?? ''} onChange={e => set('issue_number', e.target.value ? Math.max(1, Math.floor(Number(e.target.value))) : null)} aria-label="Issue number" /></label>
           {meta.extra_sections.length > 0 && <span className="help" style={{ margin: 0 }}>+ {meta.extra_sections.map(x => sections.find(s => s.slug === x)?.name).filter(Boolean).join(', ')}</span>}
           {post.source === 'substack' && <span className="pill">Imported from Substack</span>}
         </div>
@@ -189,7 +188,7 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
             <img src={meta.cover_image} alt="" />
             <input className="ed-cap" value={meta.cover_caption || ''} placeholder="Caption, e.g. Israeli President Isaac Herzog swears in the 25th Knesset, 15 November, 2022" onChange={e => set('cover_caption', e.target.value)} />
             <input className="ed-credit" value={meta.cover_credit || ''} placeholder="Photo credit, e.g. Kobi Gideon / Government Press Office of Israel" onChange={e => set('cover_credit', e.target.value || null)} />
-          </div>) : <button type="button" className="ed-cover-empty" onClick={cover}>Add a lead image (shown at the top and on the home page)</button>}
+          </div>) : <button type="button" className="ed-cover-empty" onClick={cover}>Add the lead picture (required: it sits under the headline, as in the print layout)</button>}
         </div>
         <div className="ed-body"><EditorContent editor={editor} /></div>
       </div>
@@ -291,6 +290,8 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
   const emailed = !!post.email_sent_at;
   const go = async () => {
     if (!meta.title.trim()) { setMsg('Add a headline first.'); return; }
+    if (!meta.cover_image) { setMsg('Add the lead picture first. It’s part of every article’s header.'); return; }
+    if (!meta.issue_number) { setMsg('Add the issue number first (next to the section, above the headline).'); return; }
     if (!meta.social_image) { setMsg('Add a preview image first. It’s what people see when the article is shared and on the home page.'); return; }
     if (mode === 'schedule' && new Date(when).getTime() < Date.now() + 60_000) { setMsg('Pick a time in the future.'); return; }
     setBusy(true); setMsg(null);
@@ -334,7 +335,7 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
         {msg && <div className="notice" style={{ marginTop: 14 }}>{msg}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
           <button className="abtn" onClick={close}>Keep editing</button>
-          <button className="abtn primary" onClick={go} disabled={busy || uploading || !meta.social_image} title={meta.social_image ? undefined : 'Add a preview image first'}>{busy ? 'Working…' : mode === 'now' ? 'Publish now' : 'Schedule'}</button>
+          <button className="abtn primary" onClick={go} disabled={busy || uploading || !meta.social_image || !meta.cover_image || !meta.issue_number} title={!meta.cover_image ? 'Add the lead picture first' : !meta.issue_number ? 'Add the issue number first' : meta.social_image ? undefined : 'Add a preview image first'}>{busy ? 'Working…' : mode === 'now' ? 'Publish now' : 'Schedule'}</button>
         </div>
       </div>
     </div>

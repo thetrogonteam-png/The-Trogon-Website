@@ -231,3 +231,5 @@
 .extra-secs .check { margin: 0; }
 .ed-cover .ed-cap { font-style: italic; font-weight: 700; text-align: center; }
 .ed-cover .ed-credit { font-size: 12px !important; text-align: center; color: var(--muted); padding-top: 0 !important; }
+.ed-issue { display: inline-flex; align-items: center; gap: 4px; font: 600 13px var(--sans); color: var(--ink); }
+.ed-issue input { width: 64px; padding: 4px 6px; border: 1px solid var(--a-line); border-radius: 6px; font: inherit; background: var(--paper); color: inherit; }
