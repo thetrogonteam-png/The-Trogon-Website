@@ -86,7 +86,7 @@ export default async function ArticlePage({ params, searchParams }: P) {
           <h1 className="hed">{post.title}</h1>
           {post.subtitle && <p className="dek">{post.subtitle}</p>}
         </header>
-        <hr className="tr-rule" />
+        <hr className="tr-rule head" />
         {/* Older posts whose only picture was the old lead-picture field still show it, as their first picture. */}
         {post.cover_image && !/<img\s/.test(post.content_html) && <div className="prose"><figure className="fig fig-normal"><img src={post.cover_image} alt="" />{post.cover_caption && <figcaption>{post.cover_caption}</figcaption>}</figure></div>}
         <div className={`prose ${acc.open ? '' : 'paywalled'}`} dangerouslySetInnerHTML={{ __html: html }} />

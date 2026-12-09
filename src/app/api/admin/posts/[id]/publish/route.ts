@@ -1,5 +1,5 @@
 import { NextResponse, after } from 'next/server';
-import { EFFECTIVE_DATE, isBackdated } from '@/lib/postDate';
+import { EFFECTIVE_DATE, isBackdated, parseDisplayDate, todayEastern } from '@/lib/postDate';
 import { adminOrNull } from '@/lib/auth';
 import { q, one } from '@/lib/db';
 import { invalidateFree } from '@/lib/posts';
@@ -17,6 +17,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!p.issue_number) return NextResponse.json({ error: 'Add the issue number before publishing.' }, { status: 400 });
   if (!p.social_image) return NextResponse.json({ error: 'Add a preview image before publishing.' }, { status: 400 });
   if (!p.content_html.replace(/<[^>]+>/g, '').trim() && !/<(img|div)/.test(p.content_html)) return NextResponse.json({ error: 'The article is empty.' }, { status: 400 });
+  // The publish window decides the date: an earlier date ("Publish with an earlier date"), or none.
+  const chosen = b.mode === 'schedule' ? null : parseDisplayDate(b.display_date);
+  await q(`UPDATE posts SET display_date=$2 WHERE id=$1`, [id, chosen && chosen < todayEastern() ? chosen : null]);
   const dd = (await one<{ d: string | null }>(`SELECT to_char(display_date,'YYYY-MM-DD') AS d FROM posts WHERE id=$1`, [id]))?.d ?? null;
   const quiet = isBackdated(dd); // backdated articles never email or push
   await q(`UPDATE posts SET send_email=$2, send_push=$3 WHERE id=$1`, [id, !!b.send_email && !quiet, !!b.send_push && !quiet]);

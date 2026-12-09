@@ -1,5 +1,5 @@
 'use client';
-import { Node, mergeAttributes } from '@tiptap/core';
+import { Node, Extension, mergeAttributes } from '@tiptap/core';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
@@ -103,6 +103,24 @@ export const SIGN_OFF_JSON = { type: 'signOff', content: [
   { type: 'paragraph', content: [{ type: 'text', text: 'The Trogon' }] },
 ] };
 
+/** Pressing Enter in a normal paragraph starts the next one with a three-space indent, like the print layout.
+    (The first paragraph isn't indented.) */
+export const ParagraphIndent = Extension.create({
+  name: 'paragraphIndent', priority: 1000,
+  addKeyboardShortcuts() {
+    return {
+      Enter: ({ editor }) => {
+        const { $from, empty } = editor.state.selection;
+        if (!empty || $from.parent.type.name !== 'paragraph' || $from.depth !== 1) return false; // lists, quotes, boxes keep normal Enter
+        // The first paragraph of the article isn't indented: only indent once some paragraph above already has text.
+        let textAbove = $from.parent.textContent.trim().length > 0;
+        if (!textAbove) editor.state.doc.nodesBetween(0, $from.before(1), n => { if (n.type.name === 'paragraph' && n.textContent.trim()) textAbove = true; return !textAbove; });
+        return textAbove ? editor.chain().splitBlock().insertContent('\u00a0\u00a0\u00a0').run() : editor.commands.splitBlock();
+      },
+    };
+  },
+});
+
 /** YouTube, X posts, Datawrapper/Flourish charts, Google Maps, Vimeo, Spotify. */
 export const Embed = Node.create({
   name: 'embed', group: 'block', atom: true, draggable: true,
@@ -141,5 +159,5 @@ export const extensions = (placeholder = 'Start writing…') => [
   }),
   // The placeholder shows in the first empty paragraph (new drafts start with the template below it).
   Placeholder.configure({ placeholder: ({ pos }) => (pos === 0 ? placeholder : ''), showOnlyCurrent: false }),
-  Figure, Gallery, PullQuote, Embed, FileAttachment, Footnote, QuestionsBox, SignOff,
+  Figure, Gallery, PullQuote, Embed, FileAttachment, Footnote, QuestionsBox, SignOff, ParagraphIndent,
 ];

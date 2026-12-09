@@ -86,7 +86,7 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
   const [save, setSave] = useState<SaveState>('saved');
   const [savedAt, setSavedAt] = useState<string>(post.updated_at);
   const [slug, setSlug] = useState(post.slug);
-  const [panel, setPanel] = useState<null | 'settings' | 'publish' | 'history'>(null);
+  const [panel, setPanel] = useState<null | 'settings' | 'publish' | 'history' | 'update'>(null);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inflight = useRef<Promise<any> | null>(null);
@@ -166,7 +166,7 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
           <button className="abtn" onClick={async () => { await doSave('manual'); window.open(`/a/${slug}`, '_blank'); }}>Preview</button>
           <button className="abtn" onClick={() => setPanel('settings')}>Settings</button>
           {status === 'published'
-            ? <button className="abtn primary" onClick={async () => { const j = await doSave('manual'); if (j) { setError(null); } }}>Update</button>
+            ? <button className="abtn primary" onClick={() => setPanel('update')}>Update</button>
             : <button className="abtn primary" onClick={async () => { await doSave('manual'); setPanel('publish'); }}>{status === 'scheduled' ? 'Reschedule' : 'Continue'}</button>}
         </div>
       </header>
@@ -180,7 +180,7 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
           {post.source === 'substack' && <span className="pill">Imported from Substack</span>}
         </div>
         <Grow className="ed-title" value={meta.title} onChange={v => set('title', v)} placeholder="Headline" label="Headline" />
-        <Grow className="ed-sub" value={meta.subtitle} onChange={v => set('subtitle', v)} placeholder="Subheadline: one sentence on why this matters" label="Subheadline" />
+        <hr className="ed-head-rule" />
         <div className="ed-body"><EditorContent editor={editor} /></div>
       </div>
 
@@ -188,6 +188,10 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
       {panel === 'history' && <HistoryDrawer postId={post.id} close={() => setPanel(null)} onRestore={(rev) => {
         editor?.commands.setContent(rev.content_json || rev.content_html, { emitUpdate: true });
         setMeta(m => ({ ...m, title: rev.title, subtitle: rev.subtitle })); schedule(); setPanel(null);
+      }} />}
+      {panel === 'update' && <UpdateModal post={post} meta={meta} close={() => setPanel(null)} onSave={async (date) => {
+        metaRef.current = { ...metaRef.current, display_date: date }; setMeta(m => ({ ...m, display_date: date }));
+        const j = await doSave('manual'); if (j) { setError(null); setPanel(null); router.refresh(); }
       }} />}
       {panel === 'publish' && <PublishModal {...{ post, meta, set, emailCount, pushCount, emailReady, siteUrl }} leadImage={editor?.getHTML().match(/<img[^>]*src="([^"]+)"/)?.[1] ?? null} close={() => setPanel(null)} save={doSave}
         onDone={(st, s) => { setStatus(st); setPanel(null); if (st === 'published') window.location.href = `/a/${s}`; else router.refresh(); }} />}
@@ -220,15 +224,9 @@ function SettingsDrawer({ meta, set, post, sections, paidEnabled, siteUrl, slug,
       <label className="check"><input type="checkbox" checked={post.pinned} onChange={async () => { await fetch(`/api/admin/posts/${post.id}/pin`, { method: 'POST' }); onChanged(); }} disabled={status !== 'published'} />
         <span>Pin as the lead story<br /><span className="help">{status === 'published' ? 'Replaces any other pinned story. Unpin to go back to newest-first.' : 'Available once published.'}</span></span></label>
       {paidEnabled && <label className="check"><input type="checkbox" checked={meta.paid_only} onChange={e => set('paid_only', e.target.checked)} /><span>Paid subscribers only</span></label>}
-      <h3>Date</h3>
-      <label className="check"><input type="checkbox" checked={!!meta.display_date} onChange={e => set('display_date', e.target.checked ? (post.published_at ? new Date(post.published_at).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : today) : null)} />
-        <span>Show a different date<br /><span className="help">{meta.display_date ? 'Readers see this date everywhere, and the article is sorted by it.' : 'Off: the article shows the moment you publish it.'}</span></span></label>
-      {meta.display_date && <div className="form-row"><label className="lbl" htmlFor="st-dd">Display date</label>
-        <input id="st-dd" type="date" className="field" max={today} value={meta.display_date} onChange={e => e.target.value && set('display_date', e.target.value)} />
-        <p className="help">{meta.display_date < today ? 'Backdated: no email or push alert is sent for this article. Older dates also count toward which 3 articles are free.' : 'Today’s date.'}</p></div>}
       <h3>Search & social</h3>
       <div className="form-row"><label className="lbl" htmlFor="st-st">Search headline</label><input id="st-st" className="field" value={meta.seo_title ?? ''} placeholder={meta.title} onChange={e => set('seo_title', e.target.value || null)} /><p className="help">Optional. Used by Google and social cards instead of the headline.</p></div>
-      <div className="form-row"><label className="lbl" htmlFor="st-sd">Search description</label><textarea id="st-sd" className="field" rows={3} value={desc} placeholder={meta.subtitle} onChange={e => set('seo_description', e.target.value || null)} />
+      <div className="form-row"><label className="lbl" htmlFor="st-sd">Search description</label><textarea id="st-sd" className="field" rows={3} value={desc} placeholder="Defaults to the start of the article" onChange={e => set('seo_description', e.target.value || null)} />
         <p className="help" style={desc.length > 160 ? { color: 'var(--danger)' } : undefined}>{desc.length}/160 characters</p></div>
       <div className="form-row"><span className="lbl">Preview image</span>
         {meta.social_image ? <div><img src={meta.social_image} alt="" style={{ width: '100%', borderRadius: 6 }} /><button className="abtn" onClick={() => set('social_image', null)}>Remove</button></div>
@@ -272,12 +270,15 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
   close: () => void; save: (r: 'manual') => Promise<any>; onDone: (s: 'published' | 'scheduled', slug: string) => void;
 }) {
   const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  const [mode, setMode] = useState<'now' | 'schedule'>(post.status === 'scheduled' ? 'schedule' : 'now');
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  const yesterday = (() => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+  const [mode, setMode] = useState<'now' | 'schedule' | 'backdate'>(post.status === 'scheduled' ? 'schedule' : meta.display_date && meta.display_date < today ? 'backdate' : 'now');
+  const [earlier, setEarlier] = useState(meta.display_date && meta.display_date < today ? meta.display_date : yesterday);
   const [when, setWhen] = useState(post.scheduled_at ? local(new Date(post.scheduled_at)) : local(new Date(Date.now() + 3600_000)));
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const backdated = !!meta.display_date && meta.display_date < new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  const backdated = mode === 'backdate';
   const emailed = !!post.email_sent_at;
   const go = async () => {
     if (!meta.title.trim()) { setMsg('Add a headline first.'); return; }
@@ -288,7 +289,8 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
     setBusy(true); setMsg(null);
     await save('manual');
     const r = await fetch(`/api/admin/posts/${post.id}/publish`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, scheduled_at: mode === 'schedule' ? new Date(when).toISOString() : null, send_email: meta.send_email, send_push: meta.send_push }) });
+      body: JSON.stringify({ mode: mode === 'backdate' ? 'now' : mode, display_date: mode === 'backdate' ? earlier : null, scheduled_at: mode === 'schedule' ? new Date(when).toISOString() : null, send_email: meta.send_email, send_push: meta.send_push }) });
+    if (r.ok) set('display_date', mode === 'backdate' ? earlier : null);
     const j = await r.json(); setBusy(false);
     if (!r.ok) { setMsg(j.error || 'Something went wrong.'); return; }
     onDone(j.status, j.slug);
@@ -303,7 +305,7 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
           <div className="lbl">Preview image <span className="help" style={{ display: 'inline', margin: 0 }}>· required</span></div>
           <div className="share-card">
             {meta.social_image ? <img src={meta.social_image} alt="" /> : <div className="share-empty">No image yet</div>}
-            <div className="share-text"><small>{siteUrl.replace(/^https?:\/\//, '')}</small><strong>{meta.seo_title || meta.title || 'Untitled'}</strong><span>{meta.seo_description || meta.subtitle}</span></div>
+            <div className="share-text"><small>{siteUrl.replace(/^https?:\/\//, '')}</small><strong>{meta.seo_title || meta.title || 'Untitled'}</strong><span>{meta.seo_description}</span></div>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
             <button type="button" className="abtn" disabled={uploading} onClick={async () => { const [f] = await pickFiles('image/*'); if (!f) return; setUploading(true); try { set('social_image', (await upload(f)).url); setMsg(null); } catch (e: any) { setMsg(e.message); } setUploading(false); }}>{uploading ? 'Uploading…' : meta.social_image ? 'Replace image' : 'Upload image'}</button>
@@ -315,7 +317,9 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
         <label className="choice"><input type="radio" name="mode" checked={mode === 'now'} onChange={() => setMode('now')} /><span><b>Publish now</b><small>Goes live on the site immediately.</small></span></label>
         <label className="choice"><input type="radio" name="mode" checked={mode === 'schedule'} onChange={() => setMode('schedule')} /><span><b>Schedule</b><small>Publishes automatically at the time you choose (your local time).</small>
           {mode === 'schedule' && <input type="datetime-local" className="field" style={{ marginTop: 8 }} value={when} onChange={e => setWhen(e.target.value)} />}</span></label>
-        {backdated ? <div className="notice" style={{ marginTop: 16 }}>Dated {new Date(meta.display_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Backdated articles don’t send an email or push alert. Change this in Settings.</div> :
+        <label className="choice"><input type="radio" name="mode" checked={mode === 'backdate'} onChange={() => setMode('backdate')} /><span><b>Publish with an earlier date</b><small>Goes live now, dated the day you pick. Sorted by that date. No email or push alert is sent.</small>
+          {mode === 'backdate' && <input type="date" className="field" style={{ marginTop: 8 }} max={yesterday} value={earlier} onChange={e => e.target.value && setEarlier(e.target.value)} />}</span></label>
+        {backdated ? <div className="notice" style={{ marginTop: 16 }}>Dated {new Date(earlier + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Backdated articles don’t send an email or push alert.</div> :
         <div style={{ borderTop: '1px solid var(--rule)', margin: '16px 0 0', paddingTop: 14 }}>
           <label className="check"><input type="checkbox" checked={meta.send_email && !emailed} disabled={emailed} onChange={e => set('send_email', e.target.checked)} />
             <span>{emailed ? 'Already emailed to subscribers' : <>Email it to <strong>{emailCount.toLocaleString()}</strong> subscriber{emailCount === 1 ? '' : 's'}</>}{!emailReady && !emailed && <><br /><span className="help">Email sending isn’t connected yet, so this is only logged on the server.</span></>}</span></label>
@@ -327,6 +331,32 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
           <button className="abtn" onClick={close}>Keep editing</button>
           <button className="abtn primary" onClick={go} disabled={busy || uploading || !meta.social_image || !leadImage || !meta.issue_number} title={!leadImage ? 'Add the lead picture first' : !meta.issue_number ? 'Add the issue number first' : meta.social_image ? undefined : 'Add a preview image first'}>{busy ? 'Working…' : mode === 'now' ? 'Publish now' : 'Schedule'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Update a published article (with its date) ---------- */
+function UpdateModal({ post, meta, close, onSave }: { post: EditorPost; meta: Meta; close: () => void; onSave: (displayDate: string | null) => Promise<void> }) {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  const yesterday = (() => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+  const [mode, setMode] = useState<'keep' | 'earlier' | 'real'>('keep');
+  const [earlier, setEarlier] = useState(meta.display_date || yesterday);
+  const [busy, setBusy] = useState(false);
+  const shown = new Date(meta.display_date ? meta.display_date + 'T12:00:00' : (post.published_at || Date.now())).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return (
+    <div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && close()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="upd-h">
+        <h2 id="upd-h">Update this article?</h2>
+        <p className="help" style={{ marginBottom: 16 }}>Saves your changes to the live article. Subscribers aren’t emailed again.</p>
+        <label className="choice"><input type="radio" name="dmode" checked={mode === 'keep'} onChange={() => setMode('keep')} /><span><b>Keep the date</b><small>{shown}</small></span></label>
+        <label className="choice"><input type="radio" name="dmode" checked={mode === 'earlier'} onChange={() => setMode('earlier')} /><span><b>Show an earlier date</b><small>The article is dated and sorted by the day you pick.</small>
+          {mode === 'earlier' && <input type="date" className="field" style={{ marginTop: 8 }} max={yesterday} value={earlier} onChange={e => e.target.value && setEarlier(e.target.value)} />}</span></label>
+        {meta.display_date && <label className="choice"><input type="radio" name="dmode" checked={mode === 'real'} onChange={() => setMode('real')} /><span><b>Use the real publish date</b><small>Goes back to the day it actually went live.</small></span></label>}
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
+          <button className="abtn" onClick={close}>Cancel</button>
+          <button className="abtn primary" disabled={busy} onClick={async () => { setBusy(true); await onSave(mode === 'keep' ? meta.display_date : mode === 'earlier' ? earlier : null); setBusy(false); }}>{busy ? 'Saving…' : 'Update'}</button>
         </div>
       </div>
     </div>
