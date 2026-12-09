@@ -10,7 +10,7 @@ export default async function EditPost({ params }: { params: Promise<{ id: strin
   if (!Number.isInteger(id)) notFound();
   const [post, counts, s] = await Promise.all([
     one<EditorPost>(`SELECT id, slug, title, subtitle, section, content_json, content_html, cover_image, cover_caption, status, published_at, scheduled_at, updated_at, pinned,
-      seo_title, seo_description, social_image, send_email, send_push, email_sent_at, push_sent_at, paid_only, source, to_char(display_date,'YYYY-MM-DD') AS display_date FROM posts WHERE id=$1`, [id]),
+      seo_title, seo_description, social_image, send_email, send_push, email_sent_at, push_sent_at, paid_only, source, to_char(display_date,'YYYY-MM-DD') AS display_date, extra_sections, cover_credit FROM posts WHERE id=$1`, [id]),
     one<{ emails: number; pushes: number }>(`SELECT (SELECT count(*)::int FROM users WHERE NOT banned AND email_pref='all') emails, (SELECT count(*)::int FROM push_subscriptions) pushes`),
     getSettings(),
   ]);

@@ -47,7 +47,7 @@ export type Row = { id: string; preset: RowPreset; columns: Block[][] };
 export type PhoneLayout = { order: string[]; hidden: string[] } | null;
 export type HomeLayout = { version: 1; rows: Row[]; phone: PhoneLayout };
 
-export type Article = { id: number; slug: string; title: string; subtitle: string; section: string; published_at: string; thumb: string | null; head?: string; pinned?: boolean; cover_caption?: string | null };
+export type Article = { id: number; slug: string; title: string; subtitle: string; section: string; extra_sections?: string[]; published_at: string; thumb: string | null; head?: string; pinned?: boolean; cover_caption?: string | null };
 
 export const BLOCK_LABELS: Record<BlockType, { name: string; help: string; stories: boolean }> = {
   package: { name: 'Top story package', help: 'A big headline with summary, up to two more headlines, and a large photo (NYT style).', stories: true },
@@ -130,7 +130,7 @@ export function resolveLayout(l: HomeLayout, articles: Article[], popularIds: nu
   const take = (list: Article[]) => { const a = list.find(x => !used.has(x.id) && !reserved.has(x.id)); if (a) used.add(a.id); return a; };
   const fill = (s: SlotSource): Article | undefined => {
     if (s.kind === 'article') { const a = byId.get(s.id); if (a) { used.add(a.id); return a; } return take(sorted); }
-    if (s.kind === 'section') return take(sorted.filter(a => a.section === s.section));
+    if (s.kind === 'section') return take(sorted.filter(a => a.section === s.section || a.extra_sections?.includes(s.section)));
     if (s.kind === 'popular') return take(popular) ?? take(sorted);
     return take(sorted);
   };

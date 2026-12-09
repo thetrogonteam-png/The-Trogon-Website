@@ -11,9 +11,9 @@ export type EditorPost = {
   cover_image: string | null; cover_caption: string | null; status: 'draft' | 'scheduled' | 'published';
   published_at: string | null; scheduled_at: string | null; updated_at: string; pinned: boolean;
   seo_title: string | null; seo_description: string | null; social_image: string | null;
-  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; display_date: string | null;
+  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; display_date: string | null; extra_sections: string[]; cover_credit: string | null;
 };
-type Meta = Pick<EditorPost, 'title' | 'subtitle' | 'section' | 'slug' | 'cover_image' | 'cover_caption' | 'seo_title' | 'seo_description' | 'social_image' | 'send_email' | 'send_push' | 'paid_only' | 'display_date'>;
+type Meta = Pick<EditorPost, 'title' | 'subtitle' | 'section' | 'slug' | 'cover_image' | 'cover_caption' | 'seo_title' | 'seo_description' | 'social_image' | 'send_email' | 'send_push' | 'paid_only' | 'display_date' | 'extra_sections' | 'cover_credit'>;
 type Props = { post: EditorPost; sections: { slug: string; name: string }[]; emailCount: number; pushCount: number; paidEnabled: boolean; emailReady: boolean; siteUrl: string };
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
 
@@ -51,6 +51,8 @@ function Toolbar({ editor, onImport }: { editor: Editor; onImport: () => void })
       <B on={s.h3} title="Subheading" label="H3" run={() => c().toggleHeading({ level: 3 }).run()} />
       <B on={s.q} title="Quote" label="“ ”" run={() => c().toggleBlockquote().run()} />
       <B on={s.pq} title="Pull quote" label="Pull quote" run={() => c().togglePullQuote().run()} />
+      <B title="Questions & Feedback box" label="Q&F box" run={() => c().insertQuestions().run()} />
+      <B title="Sign-off" label="Sign-off" run={() => c().insertSignOff().run()} />
       <B on={s.ul} title="Bulleted list" label="• List" run={() => c().toggleBulletList().run()} />
       <B on={s.ol} title="Numbered list" label="1. List" run={() => c().toggleOrderedList().run()} />
       <B title="Divider" label="—" run={() => c().setHorizontalRule().run()} />
@@ -80,7 +82,7 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
   const [meta, setMeta] = useState<Meta>({
     title: post.title, subtitle: post.subtitle, section: post.section, slug: post.slug.startsWith('draft-') ? '' : post.slug,
     cover_image: post.cover_image, cover_caption: post.cover_caption, seo_title: post.seo_title, seo_description: post.seo_description,
-    social_image: post.social_image, send_email: post.send_email, send_push: post.send_push, paid_only: post.paid_only, display_date: post.display_date,
+    social_image: post.social_image, send_email: post.send_email, send_push: post.send_push, paid_only: post.paid_only, display_date: post.display_date, extra_sections: post.extra_sections ?? [], cover_credit: post.cover_credit,
   });
   const [status, setStatus] = useState(post.status);
   const [save, setSave] = useState<SaveState>('saved');
@@ -175,7 +177,8 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
       <div className="ed-page">
         <div className="ed-sec">
           <label className="sr-only" htmlFor="ed-section">Section</label>
-          <select id="ed-section" value={meta.section} onChange={e => set('section', e.target.value)}>{sections.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}</select>
+          <select id="ed-section" value={meta.section} onChange={e => { set('section', e.target.value); set('extra_sections', meta.extra_sections.filter(x => x !== e.target.value)); }}>{sections.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}</select>
+          {meta.extra_sections.length > 0 && <span className="help" style={{ margin: 0 }}>+ {meta.extra_sections.map(x => sections.find(s => s.slug === x)?.name).filter(Boolean).join(', ')}</span>}
           {post.source === 'substack' && <span className="pill">Imported from Substack</span>}
         </div>
         <Grow className="ed-title" value={meta.title} onChange={v => set('title', v)} placeholder="Headline" label="Headline" />
@@ -184,7 +187,8 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
           {meta.cover_image ? (<div className="nv" style={{ margin: 0 }}>
             <div className="nv-bar"><button type="button" onClick={cover}>Replace</button><button type="button" onClick={() => set('cover_image', null)}>Remove</button></div>
             <img src={meta.cover_image} alt="" />
-            <input value={meta.cover_caption || ''} placeholder="Photo caption and credit" onChange={e => set('cover_caption', e.target.value)} />
+            <input className="ed-cap" value={meta.cover_caption || ''} placeholder="Caption, e.g. Israeli President Isaac Herzog swears in the 25th Knesset, 15 November, 2022" onChange={e => set('cover_caption', e.target.value)} />
+            <input className="ed-credit" value={meta.cover_credit || ''} placeholder="Photo credit, e.g. Kobi Gideon / Government Press Office of Israel" onChange={e => set('cover_credit', e.target.value || null)} />
           </div>) : <button type="button" className="ed-cover-empty" onClick={cover}>Add a lead image (shown at the top and on the home page)</button>}
         </div>
         <div className="ed-body"><EditorContent editor={editor} /></div>
@@ -213,7 +217,12 @@ function SettingsDrawer({ meta, set, post, sections, paidEnabled, siteUrl, slug,
     <aside className="drawer" role="dialog" aria-label="Post settings">
       <h2>Post settings <button className="abtn ghost" onClick={close} aria-label="Close">✕</button></h2>
       <div className="form-row"><label className="lbl" htmlFor="st-sec">Section</label>
-        <select id="st-sec" className="field" value={meta.section} onChange={e => set('section', e.target.value)}>{sections.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}</select></div>
+        <select id="st-sec" className="field" value={meta.section} onChange={e => { set('section', e.target.value); set('extra_sections', meta.extra_sections.filter(x => x !== e.target.value)); }}>{sections.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}</select>
+        <p className="help">The main section: shown as the label on the article.</p></div>
+      <div className="form-row"><span className="lbl">Also show in</span>
+        <div className="extra-secs">{sections.filter(s => s.slug !== meta.section).map(s => (
+          <label key={s.slug} className="check"><input type="checkbox" checked={meta.extra_sections.includes(s.slug)} onChange={e => set('extra_sections', e.target.checked ? [...meta.extra_sections, s.slug] : meta.extra_sections.filter(x => x !== s.slug))} /><span>{s.name}</span></label>))}</div>
+        <p className="help">The article also appears on these section pages, and readers who follow them get it.</p></div>
       <div className="form-row"><label className="lbl" htmlFor="st-slug">Web address</label>
         <input id="st-slug" className="field" value={meta.slug} placeholder={slug.startsWith('draft-') ? 'made from the headline' : slug} onChange={e => set('slug', e.target.value)} />
         <p className="help">{siteUrl}/a/{meta.slug || (slug.startsWith('draft-') ? '…' : slug)}{status === 'published' && ' · Changing this breaks links already shared.'}</p></div>

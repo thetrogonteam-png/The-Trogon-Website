@@ -17,7 +17,7 @@ export function cleanHtml(html: string) {
       div: ['class', 'data-embed', 'data-url', 'data-file', 'data-name', 'data-size'],
       ol: ['start'], td: ['colspan', 'rowspan'], th: ['colspan', 'rowspan'],
     },
-    allowedClasses: { figure: ['fig', 'gallery', 'fig-normal', 'fig-wide', 'fig-full', 'page'], aside: ['pullquote'], sup: ['fn'], div: ['embed', 'file'] },
+    allowedClasses: { figure: ['fig', 'gallery', 'fig-normal', 'fig-wide', 'fig-full', 'page'], aside: ['pullquote', 'qf', 'signoff'], sup: ['fn'], div: ['embed', 'file'] },
     allowedSchemes: ['http', 'https', 'mailto'],
     allowedSchemesByTag: { img: ['http', 'https'] },
     allowProtocolRelative: false,

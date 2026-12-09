@@ -5,19 +5,19 @@ import { SITE, sectionBySlug } from './config';
 import type { User } from './auth';
 
 export type PostTeaser = {
-  id: number; slug: string; title: string; subtitle: string; section: string; thumb: string | null;
+  id: number; slug: string; title: string; subtitle: string; section: string; extra_sections?: string[]; thumb: string | null;
   published_at: string; pinned: boolean; head: string; cover_caption?: string | null;
 };
 export type Post = PostTeaser & {
   content_html: string; content_json: any; cover_image: string | null; cover_caption: string | null;
   status: 'draft' | 'scheduled' | 'published'; scheduled_at: string | null; updated_at: string; created_at: string;
   seo_title: string | null; seo_description: string | null; social_image: string | null;
-  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; source_id: string | null; display_date: string | null;
+  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; source_id: string | null; display_date: string | null; cover_credit: string | null;
 };
 
 // The thumbnail is the preview image chosen when publishing, else the lead image, else the first picture.
 // The lead image's caption only goes with it when the thumbnail is that same image.
-const teaser = (a = '') => `${a}id, ${a}slug, ${a}title, ${a}subtitle, ${a}section, ${a}published_at, ${a}pinned,
+const teaser = (a = '') => `${a}id, ${a}slug, ${a}title, ${a}subtitle, ${a}section, ${a}extra_sections, ${a}published_at, ${a}pinned,
   CASE WHEN ${a}social_image IS NULL OR ${a}social_image = ${a}cover_image THEN ${a}cover_caption END AS cover_caption,
   COALESCE(${a}social_image, ${a}cover_image, substring(${a}content_html from '<img[^>]*src="([^"]+)"')) AS thumb,
   left(${a}content_html, 1500) AS head`;
@@ -41,11 +41,11 @@ export async function promoteDue(force = false) {
 
 export async function latest(limit = 30, offset = 0, section?: string) {
   await promoteDue();
-  return q<PostTeaser>(`SELECT ${TEASER} FROM posts WHERE status='published' ${section ? 'AND section=$3' : ''}
+  return q<PostTeaser>(`SELECT ${TEASER} FROM posts WHERE status='published' ${section ? 'AND (section=$3 OR $3 = ANY(extra_sections))' : ''}
     ORDER BY published_at DESC LIMIT $1 OFFSET $2`, section ? [limit, offset, section] : [limit, offset]);
 }
 export async function countPublished(section?: string) {
-  const r = await one<{ n: string }>(`SELECT count(*) n FROM posts WHERE status='published' ${section ? 'AND section=$1' : ''}`, section ? [section] : []);
+  const r = await one<{ n: string }>(`SELECT count(*) n FROM posts WHERE status='published' ${section ? 'AND (section=$1 OR $1 = ANY(extra_sections))' : ''}`, section ? [section] : []);
   return Number(r?.n || 0);
 }
 export async function lead() {
@@ -58,7 +58,7 @@ export async function bySlug(slug: string) {
 }
 export async function related(p: { id: number; section: string }, n = 4) {
   return q<PostTeaser>(`SELECT ${TEASER} FROM posts WHERE status='published' AND id<>$1
-    ORDER BY (section=$2) DESC, published_at DESC LIMIT $3`, [p.id, p.section, n]);
+    ORDER BY (section=$2 OR $2 = ANY(extra_sections)) DESC, published_at DESC LIMIT $3`, [p.id, p.section, n]);
 }
 export async function popular(days = 14, n = 5) {
   return q<PostTeaser & { views: number }>(`SELECT ${teaser('p.')}, v.views FROM posts p
@@ -106,7 +106,7 @@ export async function search(opts: { q: string; section?: string; since?: string
     where.push(`search @@ websearch_to_tsquery('english', $${params.length})`);
     rank = `ts_rank(search, websearch_to_tsquery('english', $${params.length}))`;
   }
-  if (opts.section) { params.push(opts.section); where.push(`section=$${params.length}`); }
+  if (opts.section) { params.push(opts.section); where.push(`(section=$${params.length} OR $${params.length} = ANY(extra_sections))`); }
   const sinceDays = { week: 7, month: 31, year: 366 }[opts.since || ''];
   if (sinceDays) where.push(`published_at > now() - interval '${sinceDays} days'`);
   const order = opts.sort === 'newest' || !opts.q.trim() ? 'published_at DESC' : `${rank} DESC, published_at DESC`;

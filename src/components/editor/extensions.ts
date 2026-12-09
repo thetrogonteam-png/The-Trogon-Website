@@ -16,6 +16,8 @@ declare module '@tiptap/core' {
       insertFile: (a: { url: string; name: string; size: string }) => ReturnType;
       insertFootnote: (note: string) => ReturnType;
       togglePullQuote: () => ReturnType;
+      insertQuestions: () => ReturnType;
+      insertSignOff: () => ReturnType;
     };
   }
 }
@@ -78,6 +80,29 @@ export const PullQuote = Node.create({
   },
 });
 
+/** The "Questions & Feedback" box from the print layout: a teal box of questions for readers. */
+export const QuestionsBox = Node.create({
+  name: 'questionsBox', group: 'block', content: 'paragraph+', defining: true, isolating: true,
+  parseHTML() { return [{ tag: 'aside.qf' }]; },
+  renderHTML({ HTMLAttributes }) { return ['aside', mergeAttributes(HTMLAttributes, { class: 'qf' }), 0]; },
+  addCommands() {
+    return { insertQuestions: () => ({ commands }) => commands.insertContent({ type: this.name, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Write a question for readers here.' }] }] }) };
+  },
+});
+/** The closing note ("As always, let us know…  Sincerely, The Trogon"). */
+export const SignOff = Node.create({
+  name: 'signOff', group: 'block', content: 'paragraph+', defining: true, isolating: true,
+  parseHTML() { return [{ tag: 'aside.signoff' }]; },
+  renderHTML({ HTMLAttributes }) { return ['aside', mergeAttributes(HTMLAttributes, { class: 'signoff' }), 0]; },
+  addCommands() { return { insertSignOff: () => ({ commands }) => commands.insertContent(SIGN_OFF_JSON) }; },
+});
+export const SIGN_OFF_JSON = { type: 'signOff', content: [
+  { type: 'paragraph', content: [{ type: 'text', text: 'As always, let us know your ' }, { type: 'text', marks: [{ type: 'bold' }], text: 'answers' }, { type: 'text', text: ' or any ' }, { type: 'text', marks: [{ type: 'bold' }], text: 'comments' }, { type: 'text', text: ', ' }, { type: 'text', marks: [{ type: 'bold' }], text: 'questions' }, { type: 'text', text: ', or ' }, { type: 'text', marks: [{ type: 'bold' }], text: 'concerns' }, { type: 'text', text: ' you might have by emailing ' }, { type: 'text', marks: [{ type: 'bold' }, { type: 'link', attrs: { href: 'mailto:thetrogonteam@gmail.com' } }], text: 'thetrogonteam@gmail.com' }, { type: 'text', text: '. If your email’s good enough, it might even be mentioned in next week’s issue!' }] },
+  { type: 'paragraph', content: [{ type: 'text', text: 'Have a good rest of your week!' }] },
+  { type: 'paragraph', content: [{ type: 'text', text: 'Sincerely,' }] },
+  { type: 'paragraph', content: [{ type: 'text', text: 'The Trogon' }] },
+] };
+
 /** YouTube, X posts, Datawrapper/Flourish charts, Google Maps, Vimeo, Spotify. */
 export const Embed = Node.create({
   name: 'embed', group: 'block', atom: true, draggable: true,
@@ -114,6 +139,7 @@ export const extensions = (placeholder = 'Start writing…') => [
     code: false, codeBlock: false,
     link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer' } },
   }),
-  Placeholder.configure({ placeholder }),
-  Figure, Gallery, PullQuote, Embed, FileAttachment, Footnote,
+  // The placeholder shows in the first empty paragraph (new drafts start with the template below it).
+  Placeholder.configure({ placeholder: ({ pos }) => (pos === 0 ? placeholder : ''), showOnlyCurrent: false }),
+  Figure, Gallery, PullQuote, Embed, FileAttachment, Footnote, QuestionsBox, SignOff,
 ];

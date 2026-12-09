@@ -37,7 +37,7 @@ export function emailLayout(inner: string, footer = '') {
 <body style="margin:0;background:#f4f5f5;padding:24px 0;font-family:'Roboto Slab',Georgia,'Times New Roman',serif;color:#1d1d1d">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff">
-<tr><td style="padding:28px 32px 18px;text-align:center;border-bottom:3px double #000"><a href="${SITE.url}"><img src="${SITE.url}/brand/logo.png" width="220" alt="The Trogon" style="display:inline-block;width:220px;height:auto;border:0"></a></td></tr>
+<tr><td style="padding:28px 32px 18px;text-align:center;border-bottom:2px solid #0e6462"><a href="${SITE.url}"><img src="${SITE.url}/brand/logo.png" width="220" alt="The Trogon" style="display:inline-block;width:220px;height:auto;border:0"></a></td></tr>
 <tr><td style="padding:28px 32px 8px;font-size:18px;line-height:1.6">${inner}</td></tr>
 <tr><td style="padding:20px 32px 28px;border-top:1px solid #ddd;font:12px/1.5 Arial,sans-serif;color:#666">${footer}</td></tr>
 </table></td></tr></table></body></html>`;

@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { Story } from '@/components/Story';
 import { Comments } from '@/components/Comments';
-import { SaveButton, ShareBar, TextSize, Tracker, SignupForm } from '@/components/client';
+import { SaveButton, ShareBar, TextSize, Tracker, SignupForm, DownloadPdf } from '@/components/client';
 import { bySlug, access, related, lockedSet } from '@/lib/posts';
 import { currentUser } from '@/lib/auth';
 import { getSettings } from '@/lib/settings';
@@ -60,34 +60,36 @@ export default async function ArticlePage({ params, searchParams }: P) {
     ...(acc.reason === 'free-latest' || acc.reason === 'always-free' ? {} : { hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.paywalled' } }),
   };
 
+  const printDate = new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }).replace(/"/g, '');
   return (<>
     <Header active={post.section} />
     <main id="main" className="wrap">
       {post.status !== 'published' && <div className="notice" style={{ maxWidth: 720, margin: '20px auto 0' }}>Preview. This article is a {post.status === 'scheduled' ? `scheduled post` : 'draft'} and isn’t visible to readers. <Link href={`/admin/posts/${post.id}`}>Back to editor</Link></div>}
       {sp.welcome && <div className="notice" style={{ maxWidth: 720, margin: '20px auto 0' }}>Welcome to The Trogon. You now have full access to the archive, and new articles will come to your inbox.</div>}
-      <article className="article">
+      {/* Print pages repeat the date and teal rules, like The Trogon's newsletter layout. */}
+      <style>{`@media print { @page { @top-left { content: "${printDate}"; } } @page :first { @top-left { content: none; border: 0; } } }`}</style>
+      <article className="article tr">
+        <div className="print-mast" aria-hidden="true"><img src="/brand/logo.png" alt="" /></div>
+        <div className="tr-date">
+          <strong><LocalTime iso={date} /></strong>
+          <span className="tr-meta">
+            {updated && <>Updated <LocalTime iso={post.updated_at} /> · </>}{readingMinutes(post.content_html)} min read
+            <span className="tools"><TextSize /><SaveButton postId={post.id} initial={!!saved} signedIn={!!user} next={`/a/${post.slug}`} /></span>
+          </span>
+        </div>
         <header className="article-head">
           <p className="kicker"><Link href={`/s/${post.section}`}>{sectionName(post.section)}</Link></p>
           <h1 className="hed">{post.title}</h1>
           {post.subtitle && <p className="dek">{post.subtitle}</p>}
         </header>
-        <div className="byline">
-          <span>
-            <LocalTime iso={date} />
-            {updated && <> · Updated <LocalTime iso={post.updated_at} /></>}
-            {' · '}{readingMinutes(post.content_html)} min read
-          </span>
-          <span className="tools">
-            <TextSize />
-            <SaveButton postId={post.id} initial={!!saved} signedIn={!!user} next={`/a/${post.slug}`} />
-          </span>
-        </div>
         {post.cover_image && (
           <figure className="cover">
             <img src={post.cover_image} alt={post.cover_caption || ''} />
             {post.cover_caption && <figcaption>{post.cover_caption}</figcaption>}
+            {post.cover_credit && <p className="credit">{post.cover_credit}</p>}
           </figure>
         )}
+        <hr className="tr-rule" />
         <div className={`prose ${acc.open ? '' : 'paywalled'}`} dangerouslySetInnerHTML={{ __html: html }} />
         {!acc.open && (
           <div className="wall">
@@ -107,7 +109,7 @@ export default async function ArticlePage({ params, searchParams }: P) {
           </div>
         )}
         <div id="article-end" />
-        {acc.open && <div className="article-foot"><ShareBar url={url} title={post.title} /></div>}
+        {acc.open && <><hr className="tr-rule end" /><DownloadPdf /><div className="article-foot"><ShareBar url={url} title={post.title} /></div></>}
       </article>
 
       {post.status === 'published' && <Comments postId={post.id} user={user} next={`/a/${post.slug}`} />}

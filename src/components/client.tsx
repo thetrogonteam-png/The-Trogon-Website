@@ -201,3 +201,13 @@ export function PushToggle({ vapidKey }: { vapidKey: string | null }) {
   if (state === 'denied') return <p className="fine">Notifications are blocked for this site. Allow them in your browser settings to turn them on.</p>;
   return <button className={state === 'on' ? 'btn ghost' : 'btn'} onClick={toggle} disabled={state === 'busy'}>{state === 'on' ? 'Turn off notifications' : 'Notify me about new articles'}</button>;
 }
+
+/** "Download PDF": opens the browser's print window, where the print layout matches The Trogon's newsletter pages. */
+export function DownloadPdf() {
+  return (
+    <div className="tr-download">
+      <button type="button" className="btn ghost" onClick={() => window.print()}>Download PDF</button>
+      <span>Opens your browser’s print window. Choose “Save as PDF” to keep a copy in The Trogon’s print layout.</span>
+    </div>
+  );
+}

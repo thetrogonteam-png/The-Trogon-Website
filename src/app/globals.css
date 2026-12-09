@@ -528,3 +528,64 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 .ss-stage .ft-overlay:not(.ss-ready) { background: rgba(24,16,10,.66); }
 .ss-play { font-size: 18px; padding: 12px 44px; margin-top: 4px; }
 .ss-best { font-size: 13px !important; margin-top: 10px !important; opacity: .9; }
+
+/* ===== The Trogon layout (from the print newsletter): date line, teal rules, bold italic captions ===== */
+.print-mast { display: none; }
+.tr .tr-date { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 0 9px; border-bottom: 2px solid var(--teal); margin: 0 0 22px; }
+.tr .tr-date strong { font: 700 14.5px var(--head); color: var(--ink); padding-left: 2px; }
+.tr .tr-meta { display: flex; align-items: center; gap: 8px; font: 13px var(--head); color: var(--muted); }
+.tr .tr-meta .tools { display: flex; gap: 4px; align-items: center; }
+.tr .article-head { margin-bottom: 22px; }
+.tr .article-head .hed { font-size: clamp(31px, 4.6vw, 46px); line-height: 1.16; font-weight: 700; letter-spacing: -0.005em; }
+.tr .cover { margin: 0; }
+.tr .cover figcaption { text-align: center; font: italic 700 14px/1.4 var(--head); color: var(--ink); margin-top: 7px; }
+.tr .cover .credit { text-align: center; font: 10.5px/1.3 var(--body); color: var(--muted); margin: 2px 0 0; }
+.tr-rule { border: 0; border-top: 2px solid var(--teal); margin: 16px 0 24px; }
+.tr .prose > p { text-indent: .6em; }
+.prose aside.qf { position: relative; border: 2px solid var(--teal); padding: 30px 30px 14px; margin: 130px 0 26px; text-align: center; font-size: 1.04em; line-height: 1.6; }
+.prose aside.qf::before { content: 'Q U E S T I O N S\A &\A F E E D B A C K'; white-space: pre; position: absolute; left: 0; right: 0; top: -108px; height: 96px; padding-top: 50px; box-sizing: border-box; background: url(/brand/bird.png) top center / auto 40px no-repeat; font: 600 10.5px/1.45 var(--head); letter-spacing: .32em; color: var(--ink); text-indent: 0; }
+[data-theme='dark'] .prose aside.qf::before { background-image: url(/brand/bird-dark.png); }
+.prose aside.qf > p { margin: 0 0 1.1em; text-indent: 0; }
+.prose aside.signoff { margin: 0 0 1em; }
+.prose aside.signoff > p { margin: 0 0 .85em; text-indent: .6em; }
+.tr-download { display: flex; align-items: center; gap: 14px; margin: 4px 0 18px; }
+.tr-download .btn { white-space: nowrap; flex: none; }
+.tr-download span { font: 12.5px/1.4 var(--head); color: var(--muted); }
+
+/* ===== Print: the "Download PDF" version, laid out like the newsletter pages ===== */
+@media print {
+  @page { size: letter; margin: 0.8in 0.6in 0.75in;
+    @top-left { font: 700 10pt Merriweather, Georgia, serif; color: #111; vertical-align: bottom; padding: 0 0 6pt 0.45in; border-bottom: 1.5pt solid #0e6462; }
+    @top-center { content: ''; border-bottom: 1.5pt solid #0e6462; }
+    @top-right { content: ''; border-bottom: 1.5pt solid #0e6462; }
+    @bottom-center { content: ''; border-top: 1.5pt solid #0e6462; vertical-align: top; }
+  }
+  @page :first { margin-top: 0.45in; @top-left { content: none; border: 0; } @top-center { content: none; border: 0; } @top-right { content: none; border: 0; } }
+  :root, [data-theme='dark'] { --ink: #111; --text: #1a1a1a; --muted: #555; --paper: #fff; --teal: #0e6462; --rule: #ccc; }
+  html, body { background: #fff !important; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body > *:not(main), header, .site-foot, .comments, .band, .article-foot, .tr-download, .notice, .wall, .tr-meta, .kicker, .skip, nav { display: none !important; }
+  main.wrap { max-width: none; padding: 0; margin: 0; }
+  .article.tr { max-width: none; padding: 0; margin: 0; }
+  .print-mast { display: block; text-align: center; margin: 0 0 4pt; }
+  .print-mast img { width: 3.9in; }
+  .tr .tr-date { margin: 0 0 14pt; padding: 0 0 5pt 0.45in; border-bottom: 1.5pt solid #0e6462; }
+  .tr .tr-date strong { font-size: 10pt; }
+  .tr .article-head { margin: 0 0 14pt; }
+  .tr .article-head .hed { font-size: 30pt; line-height: 1.2; }
+  .tr .article-head .dek { font-size: 12pt; }
+  .tr .cover img { max-height: 4.4in; object-fit: cover; }
+  .tr .cover figcaption { font-size: 9.5pt; margin-top: 3pt; }
+  .tr .cover .credit { font-size: 6pt; }
+  .tr-rule { border-top: 1.5pt solid #0e6462; margin: 6pt 0 10pt; }
+  .tr-rule.end { display: none; }
+  .prose { font-size: 10.5pt !important; line-height: 1.5; column-count: 3; column-gap: 0.32in; color: #111; }
+  .prose > * { break-inside: avoid-column; }
+  .prose > p { break-inside: auto; orphans: 3; widows: 3; margin-bottom: 9pt; }
+  .prose figure, .prose .gallery, .prose .embed, .prose aside.pullquote, .prose table { column-span: all; margin: 10pt 0; }
+  .prose figure img { max-height: 5.5in; width: auto; max-width: 100%; margin: 0 auto; display: block; }
+  .prose aside.qf { column-span: all; break-before: page; break-inside: avoid; margin: 1.35in 0 14pt; min-height: 5.6in; display: flex; flex-direction: column; justify-content: center; padding: 0.4in 0.5in; border: 1.5pt solid #0e6462; font-size: 12pt; }
+  .prose aside.qf::before { top: -1.2in; height: 1.05in; padding-top: 0.5in; background-size: auto 0.42in; }
+  [data-theme='dark'] .prose aside.qf::before { background-image: url(/brand/bird.png); }
+  .prose aside.signoff { column-span: all; break-inside: avoid; font-size: 10.5pt; }
+  a { color: inherit; text-decoration: none; }
+}

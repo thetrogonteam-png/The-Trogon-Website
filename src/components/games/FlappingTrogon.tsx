@@ -276,14 +276,26 @@ const CAR_STYLES: { kind: Car['kind']; color: string; trim: string }[] = [
 ];
 function newCar(lane: 0 | 1): Car {
   const st = CAR_STYLES[Math.floor(Math.random() * CAR_STYLES.length)], fast = st.kind === 'super' ? 1.6 : 0;
-  return lane === 0 ? { x: W + 90, lane, vx: -(5 + fast + Math.random() * 1.5), ...st } : { x: -90, lane, vx: 3 + fast + Math.random() * 1.2, ...st };
+  return lane === 0 ? { x: W + 140, lane, vx: -(13 + fast * 2 + Math.random() * 3), ...st } : { x: -140, lane, vx: 10 + fast * 2 + Math.random() * 3, ...st }; // they fly by
 }
+/** A speeding car: speed lines, a fading motion trail, then the car itself stretched a little. */
 function drawCar(ctx: CanvasRenderingContext2D, car: Car, t: number, night: number) {
   const base = car.lane === 0 ? GROUND + 33 : GROUND + 76, sc = car.lane === 0 ? 1.08 : 1.3, dir = Math.sign(car.vx);
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) { // speed lines streaming off the back
+    const len = 50 + ((i * 37 + Math.floor(t)) % 5) * 14, y = base - (4 + i * 5) * sc, x0 = car.x - dir * (34 * sc + 6 + (i % 2) * 10);
+    ctx.strokeStyle = night > 0.5 ? `rgba(255,236,170,${0.5 - i * 0.07})` : `rgba(255,255,255,${0.75 - i * 0.1})`; ctx.lineWidth = i % 2 ? 1.6 : 2.4;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 - dir * len, y); ctx.stroke();
+  }
+  ctx.restore();
+  for (let k = 4; k >= 1; k--) { ctx.globalAlpha = 0.09 * (5 - k); drawCarShape(ctx, car, car.x - dir * k * 13 * sc, base, sc, dir, t, night, 1.05, false); } // motion trail
+  ctx.globalAlpha = 1; drawCarShape(ctx, car, car.x, base, sc, dir, t, night, 1.12, true);
+}
+function drawCarShape(ctx: CanvasRenderingContext2D, car: Car, cx: number, base: number, sc: number, dir: number, t: number, night: number, stretch: number, main: boolean) {
   const body = mix(car.color, '#141428', night * 0.45), glass = mix('#2c3e50', '#0d1424', night), rim = mix('#d7d7d7', '#6b6b78', night);
-  ctx.save(); ctx.translate(car.x, base); ctx.scale(sc * dir, sc);
-  ctx.fillStyle = 'rgba(20,15,10,.35)'; ctx.beginPath(); ctx.ellipse(0, 1, 40, 4, 0, 0, Math.PI * 2); ctx.fill(); // road shadow
-  shadow(ctx, 6, 2, 3, 'rgba(20,15,10,.35)'); ctx.fillStyle = body; ctx.beginPath();
+  ctx.save(); ctx.translate(cx, base); ctx.scale(sc * dir * stretch, sc);
+  if (main) { ctx.fillStyle = 'rgba(20,15,10,.35)'; ctx.beginPath(); ctx.ellipse(-6, 1, 46, 4, 0, 0, Math.PI * 2); ctx.fill(); } // road shadow
+  if (main) shadow(ctx, 6, 2, 3, 'rgba(20,15,10,.35)'); ctx.fillStyle = body; ctx.beginPath();
   let wheels: number[] = [], r = 6.5;
   if (car.kind === 'super') { // low wedge supercar
     for (const [px, py] of [[-36, -3], [-36, -11], [-20, -13], [-6, -21], [10, -21], [26, -12], [36, -9], [38, -3]]) ctx.lineTo(px, py);
@@ -306,10 +318,10 @@ function drawCar(ctx: CanvasRenderingContext2D, car: Car, t: number, night: numb
   }
   // lights: headlights at the front, tail lights at the back; beams at night
   ctx.fillStyle = '#fff6c8'; ctx.fillRect(car.kind === 'limo' ? 33 : 32, -11, 5, 2.5); ctx.fillStyle = '#e8342b'; ctx.fillRect(car.kind === 'super' ? -36 : -34, -10, 3, 3);
-  if (night > 0.3) { ctx.globalAlpha = 0.35 * night; ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.moveTo(37, -10); ctx.lineTo(95, -16); ctx.lineTo(95, 2); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; }
+  if (main && night > 0.3) { ctx.globalAlpha = 0.35 * night; ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.moveTo(37, -10); ctx.lineTo(95, -16); ctx.lineTo(95, 2); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; }
   for (const wx of wheels) { // spinning rims
     ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(wx, -r + 1, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = rim; ctx.lineWidth = 1.6; const a = t * 0.5;
+    ctx.strokeStyle = rim; ctx.lineWidth = 1.6; const a = t * 1.6;
     for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(wx + Math.cos(a + k * 2.09) * r * 0.65, -r + 1 + Math.sin(a + k * 2.09) * r * 0.65); ctx.lineTo(wx - Math.cos(a + k * 2.09) * r * 0.65, -r + 1 - Math.sin(a + k * 2.09) * r * 0.65); ctx.stroke(); }
   }
   ctx.restore();
@@ -477,9 +489,9 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
       if (s.flapT > 0) s.flapT -= dt;
       // Dubai traffic: cars cruise by in both lanes
       if (s.city === 'dubai') {
-        for (const lane of [0, 1] as const) { s.nextCar[lane] -= dt; if (s.nextCar[lane] <= 0) { s.cars.push(newCar(lane)); s.nextCar[lane] = 70 + Math.random() * 130; } }
+        for (const lane of [0, 1] as const) { s.nextCar[lane] -= dt; if (s.nextCar[lane] <= 0) { s.cars.push(newCar(lane)); s.nextCar[lane] = 45 + Math.random() * 110; } }
         for (const car of s.cars) car.x += car.vx * dt;
-        s.cars = s.cars.filter(car => car.x > -120 && car.x < W + 120);
+        s.cars = s.cars.filter(car => car.x > -220 && car.x < W + 220);
       } else if (s.cars.length) s.cars = [];
 
       /* Tehran: air strikes in the distance */
