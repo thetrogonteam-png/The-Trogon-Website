@@ -5,7 +5,7 @@ export function AdminNav({ counts }: { counts: { drafts: number; subs: number; c
   const p = usePathname();
   const items: [string, string, number?][] = [
     ['/admin', 'Dashboard'], ['/admin/home', 'Home page'], ['/admin/posts', 'Posts', counts.drafts || undefined], ['/admin/stats', 'Stats'],
-    ['/admin/subscribers', 'Subscribers', counts.subs], ['/admin/comments', 'Comments', counts.comments || undefined],
+    ['/admin/subscribers', 'Accounts', counts.subs], ['/admin/comments', 'Comments', counts.comments || undefined],
     ['/admin/briefs', 'Briefs'], ['/admin/pages', 'Pages'], ['/admin/import', 'Import'], ['/admin/settings', 'Settings'],
   ];
   return (

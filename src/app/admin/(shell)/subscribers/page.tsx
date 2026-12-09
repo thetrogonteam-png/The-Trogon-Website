@@ -22,12 +22,12 @@ export default async function Subscribers({ searchParams }: { searchParams: Prom
   ]);
   const qs = (p: Record<string, string | number>) => '?' + new URLSearchParams({ ...(term ? { q: term } : {}), f, ...p } as any).toString();
   return (<>
-    <div className="adm-head"><div><h1>Subscribers</h1><p>{stats!.all.toLocaleString()} total · {stats!.emailable.toLocaleString()} receive emails · +{stats!.week} this week</p></div>
+    <div className="adm-head"><div><h1>Accounts</h1><p>{stats!.all.toLocaleString()} total · {stats!.emailable.toLocaleString()} receive emails · +{stats!.week} this week</p></div>
       <a className="abtn" href={`/api/admin/subscribers.csv${qs({})}`}>Export CSV</a></div>
-    {sp.added && <div className="notice">Added {sp.added} subscriber(s). Existing emails were skipped.</div>}
+    {sp.added && <div className="notice">Added {sp.added} account(s). Existing emails were skipped.</div>}
     {imported > 0 && <form action={deleteImportedSubscribers} className="notice" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-      <span>{imported.toLocaleString()} subscribers were imported from Substack earlier. Remove them so only people who signed up here are on your list?</span>
-      <button className="abtn danger">Remove imported subscribers</button></form>}
+      <span>{imported.toLocaleString()} email addresses were imported from Substack earlier. Remove them so only people who signed up here are on your list?</span>
+      <button className="abtn danger">Remove imported addresses</button></form>}
     <nav className="tabs">{Object.keys(filters).map(k => <Link key={k} href={`/admin/subscribers?f=${k}`} aria-current={f === k ? 'page' : undefined} style={{ textTransform: 'capitalize' }}>{k}</Link>)}</nav>
     <form className="toolbar-row"><input type="hidden" name="f" value={f} /><input className="field" name="q" defaultValue={term} placeholder="Search by email or name" style={{ maxWidth: 320 }} /><button className="abtn">Search</button><span className="help" style={{ margin: '0 0 0 auto' }}>{total!.n.toLocaleString()} shown</span></form>
     <div className="rows" style={{ overflowX: 'auto' }}>
@@ -41,7 +41,7 @@ export default async function Subscribers({ searchParams }: { searchParams: Prom
             <td style={{ textTransform: 'capitalize' }}>{u.source === 'signup' ? 'Signed up' : u.source}</td>
             <td>{u.role !== 'admin' && <SubscriberActions id={u.id} banned={u.banned} comp={u.plan === 'comp'} />}</td>
           </tr>))}</tbody></table>
-      {!rows.length && <div className="empty-state"><h3>No subscribers match</h3></div>}
+      {!rows.length && <div className="empty-state"><h3>No accounts match</h3></div>}
     </div>
     <nav className="pager" style={{ fontFamily: 'var(--sans)' }}>{page > 1 ? <Link href={qs({ page: page - 1 })}>Previous</Link> : <span />}{page * PER < total!.n ? <Link href={qs({ page: page + 1 })}>Next</Link> : <span />}</nav>
     

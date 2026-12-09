@@ -7,5 +7,5 @@ export async function GET() {
   const rows = await q(`SELECT email, name, created_at, email_pref, plan, source, banned, email_verified_at IS NOT NULL AS confirmed FROM users WHERE role IN ('reader','admin') ORDER BY created_at`);
   const head = ['email', 'name', 'created_at', 'email_pref', 'plan', 'source', 'banned', 'confirmed'];
   const csv = [head.join(','), ...rows.map((r: any) => head.map(h => cell(r[h] instanceof Date ? r[h].toISOString() : r[h])).join(','))].join('\n');
-  return new NextResponse(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="trogon-subscribers-${new Date().toISOString().slice(0, 10)}.csv"` } });
+  return new NextResponse(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="trogon-accounts-${new Date().toISOString().slice(0, 10)}.csv"` } });
 }

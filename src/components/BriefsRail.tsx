@@ -2,15 +2,17 @@ import Link from 'next/link';
 import { latestBriefs } from '@/lib/briefs';
 import { BriefCard, partName } from '@/components/BriefTimeline';
 import { getSettings } from '@/lib/settings';
+import { currentUser } from '@/lib/auth';
+import { AccountTag } from './AccountTag';
 
 export async function BriefsRail() {
-  const [briefs, s] = await Promise.all([latestBriefs(7), getSettings()]);
+  const [briefs, s, user] = await Promise.all([latestBriefs(7), getSettings(), currentUser()]);
   const [first, ...rest] = briefs;
   return (
     <aside className="rail" aria-labelledby="briefs-h">
       <div className="briefs-head">
         <h2 id="briefs-h"><span className="lb-live-tag"><span className="lb-pulse" aria-hidden="true" />Daily</span>{s.briefsTitle}</h2>
-        <Link className="sans" style={{ fontSize: 13, color: 'var(--teal)', fontWeight: 600 }} href="/briefs">All briefs</Link>
+        <Link className="sans" style={{ fontSize: 13, color: 'var(--teal)', fontWeight: 600 }} href="/briefs">All briefs{!user && <AccountTag />}</Link>
       </div>
       {!first && <p className="fine">Briefs will appear here as they're published.</p>}
       {first && <div className="lb-rail-latest"><BriefCard b={first} latest limit={5} /></div>}

@@ -34,7 +34,7 @@ function postBriefToSite(title, text) {
       <div className="form-row"><label className="lbl" htmlFor="ao">Closing note</label><textarea id="ao" className="field" name="articleOutro" rows={5} defaultValue={s.articleOutro} /></div>
       <h2 style={{ marginTop: 24 }}>Paid plans</h2>
       <label className="check"><input type="checkbox" name="paidPlansEnabled" defaultChecked={s.paidPlansEnabled} disabled={!process.env.STRIPE_SECRET_KEY} />
-        <span>Turn on paid plans<br /><span className="help">{process.env.STRIPE_SECRET_KEY ? 'Adds a “Paid subscribers only” option to each post and a plans page.' : 'Dormant. Add your Stripe keys to the server first (see README). Everything stays free until then.'}</span></span></label>
+        <span>Turn on paid plans<br /><span className="help">{process.env.STRIPE_SECRET_KEY ? 'Adds a “Paid plans only” option to each post and a plans page.' : 'Dormant. Add your Stripe keys to the server first (see README). Everything stays free until then.'}</span></span></label>
       <button className="abtn primary">Save settings</button>
     </form>
     <div className="panel">

@@ -87,7 +87,7 @@ export function HeaderSearch() {
             {rows.map((r, i) => (
               <li key={r.slug + i} id={`hs-r-${i}`} role="option" aria-selected={i === active} className={i === active ? 'on' : ''} onMouseEnter={() => setActive(i)} onMouseDown={e => { e.preventDefault(); go(r.slug); }}>
                 <span className="t">{r.title}</span>
-                <span className="m">{r.section} · <LocalTime iso={r.published_at} f="day" />{r.locked && <span className="lock">Subscribers</span>}</span>
+                <span className="m">{r.section} · <LocalTime iso={r.published_at} f="day" />{r.locked && <span className="lock" title="Free with an account"><svg width="9" height="10" viewBox="0 0 10 12" aria-hidden="true"><path d="M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5" stroke="currentColor" strokeWidth="1.5" fill="none" /><rect x="1" y="5" width="8" height="6.5" rx="1.3" fill="currentColor" /></svg>Free with an account</span>}</span>
                 {r.snippet && <span className="s"><Snip t={r.snippet} /></span>}
               </li>))}
           </ul>

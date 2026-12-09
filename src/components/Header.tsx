@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SECTIONS } from '@/lib/config';
 import { currentUser } from '@/lib/auth';
+import { AccountTag } from './AccountTag';
 import { ThemeToggle } from './client';
 import { EditionDate } from './LocalTime';
 import { HeaderSearch } from './HeaderSearch';
@@ -15,7 +16,7 @@ export async function Header({ active }: { active?: string }) {
       <div className="util">
         <div className="wrap">
           <nav aria-label="Utility">
-            <Link href="/briefs">Middle East Briefs</Link>
+            <Link href="/briefs">Middle East Briefs{!user && <AccountTag short />}</Link>
             <Link href="/archive">Archive</Link>
             <Link href="/p/about">About</Link>
           </nav>

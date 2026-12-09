@@ -223,7 +223,7 @@ function SettingsDrawer({ meta, set, post, sections, paidEnabled, siteUrl, slug,
       <h3>Home page</h3>
       <label className="check"><input type="checkbox" checked={post.pinned} onChange={async () => { await fetch(`/api/admin/posts/${post.id}/pin`, { method: 'POST' }); onChanged(); }} disabled={status !== 'published'} />
         <span>Pin as the lead story<br /><span className="help">{status === 'published' ? 'Replaces any other pinned story. Unpin to go back to newest-first.' : 'Available once published.'}</span></span></label>
-      {paidEnabled && <label className="check"><input type="checkbox" checked={meta.paid_only} onChange={e => set('paid_only', e.target.checked)} /><span>Paid subscribers only</span></label>}
+      {paidEnabled && <label className="check"><input type="checkbox" checked={meta.paid_only} onChange={e => set('paid_only', e.target.checked)} /><span>Paid plans only</span></label>}
       <h3>Search & social</h3>
       <div className="form-row"><label className="lbl" htmlFor="st-st">Search headline</label><input id="st-st" className="field" value={meta.seo_title ?? ''} placeholder={meta.title} onChange={e => set('seo_title', e.target.value || null)} /><p className="help">Optional. Used by Google and social cards instead of the headline.</p></div>
       <div className="form-row"><label className="lbl" htmlFor="st-sd">Search description</label><textarea id="st-sd" className="field" rows={3} value={desc} placeholder="Defaults to the start of the article" onChange={e => set('seo_description', e.target.value || null)} />
@@ -322,7 +322,7 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
         {backdated ? <div className="notice" style={{ marginTop: 16 }}>Dated {new Date(earlier + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Backdated articles don’t send an email or push alert.</div> :
         <div style={{ borderTop: '1px solid var(--rule)', margin: '16px 0 0', paddingTop: 14 }}>
           <label className="check"><input type="checkbox" checked={meta.send_email && !emailed} disabled={emailed} onChange={e => set('send_email', e.target.checked)} />
-            <span>{emailed ? 'Already emailed to subscribers' : <>Email it to <strong>{emailCount.toLocaleString()}</strong> subscriber{emailCount === 1 ? '' : 's'}</>}{!emailReady && !emailed && <><br /><span className="help">Email sending isn’t connected yet, so this is only logged on the server.</span></>}</span></label>
+            <span>{emailed ? 'Already emailed to readers' : <>Email it to <strong>{emailCount.toLocaleString()}</strong> reader{emailCount === 1 ? '' : 's'} with accounts</>}{!emailReady && !emailed && <><br /><span className="help">Email sending isn’t connected yet, so this is only logged on the server.</span></>}</span></label>
           <label className="check"><input type="checkbox" checked={meta.send_push && !post.push_sent_at} disabled={!!post.push_sent_at} onChange={e => set('send_push', e.target.checked)} />
             <span>Send a push notification to {pushCount.toLocaleString()} device{pushCount === 1 ? '' : 's'}</span></label>
           <button type="button" className="abtn" onClick={test}>Send me a test email</button>
@@ -349,7 +349,7 @@ function UpdateModal({ post, meta, close, onSave }: { post: EditorPost; meta: Me
     <div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && close()}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="upd-h">
         <h2 id="upd-h">Update this article?</h2>
-        <p className="help" style={{ marginBottom: 16 }}>Saves your changes to the live article. Subscribers aren’t emailed again.</p>
+        <p className="help" style={{ marginBottom: 16 }}>Saves your changes to the live article. Readers aren’t emailed again.</p>
         <label className="choice"><input type="radio" name="dmode" checked={mode === 'keep'} onChange={() => setMode('keep')} /><span><b>Keep the date</b><small>{shown}</small></span></label>
         <label className="choice"><input type="radio" name="dmode" checked={mode === 'earlier'} onChange={() => setMode('earlier')} /><span><b>Show an earlier date</b><small>The article is dated and sorted by the day you pick.</small>
           {mode === 'earlier' && <input type="date" className="field" style={{ marginTop: 8 }} max={yesterday} value={earlier} onChange={e => e.target.value && setEarlier(e.target.value)} />}</span></label>

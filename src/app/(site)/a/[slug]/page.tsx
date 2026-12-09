@@ -96,7 +96,7 @@ export default async function ArticlePage({ params, searchParams }: P) {
             <div className="wall-box">
               <img src="/brand/mark.png" alt="" />
               {acc.reason === 'needs-paid' ? (<>
-                <h2>This article is for paid subscribers</h2>
+                <h2>This article needs a paid plan</h2>
                 <p>Upgrade to read it in full and support independent analysis.</p>
                 <Link className="btn" href="/subscribe">See plans</Link>
               </>) : (<>

@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { LocalTime } from '@/components/LocalTime';
 import { Header } from '@/components/Header';
-import { archiveIndex } from '@/lib/posts';
+import { archiveIndex, lockedSet } from '@/lib/posts';
+import { currentUser } from '@/lib/auth';
+import { AccountTag } from '@/components/AccountTag';
 import { sectionName } from '@/lib/config';
 import { Tracker } from '@/components/client';
 
@@ -10,7 +12,8 @@ export const metadata = { title: 'Archive', description: 'Every article publishe
 const TZ = 'America/New_York';
 
 export default async function Archive() {
-  const posts = await archiveIndex();
+  const [posts, user] = await Promise.all([archiveIndex(), currentUser()]);
+  const locked = await lockedSet(posts, user);
   const groups = new Map<string, Map<string, typeof posts>>();
   for (const p of posts) {
     const d = new Date(p.published_at);
@@ -32,7 +35,7 @@ export default async function Archive() {
               <ul className="archive-list">{items.map(p => (
                 <li key={p.id}>
                   <span className="d"><LocalTime iso={p.published_at} f="short" /></span>
-                  <Link className="hed hed-s" href={`/a/${p.slug}`}>{p.title}</Link>
+                  <Link className="hed hed-s" href={`/a/${p.slug}`}>{p.title}</Link>{locked.has(p.id) && <AccountTag />}
                   <span className="s">{sectionName(p.section)}</span>
                 </li>))}
               </ul>

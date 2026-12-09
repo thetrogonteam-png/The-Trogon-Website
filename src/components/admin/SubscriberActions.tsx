@@ -7,7 +7,7 @@ export function SubscriberActions({ id, banned, comp }: { id: number; banned: bo
     <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
       <button className="abtn" disabled={pending} title="Give this reader complimentary access to anything paid-only, if you ever turn on paid plans" onClick={() => start(() => setComp(id, !comp))}>{comp ? 'Remove comp' : 'Comp'}</button>
       <button className="abtn" disabled={pending} onClick={() => (banned || confirm('Ban this reader? They’ll be signed out and their comments hidden.')) && start(() => setBanned(id, !banned))}>{banned ? 'Unban' : 'Ban'}</button>
-      <button className="abtn danger" disabled={pending} onClick={() => confirm('Delete this subscriber and all their data?') && start(() => removeSubscriber(id))}>Delete</button>
+      <button className="abtn danger" disabled={pending} onClick={() => confirm('Delete this account and all its data?') && start(() => removeSubscriber(id))}>Delete</button>
     </div>
   );
 }

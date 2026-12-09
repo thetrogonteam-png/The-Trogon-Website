@@ -61,8 +61,8 @@ export async function sendPostEmail(postId: number, opts: { testTo?: string } = 
       const unsub = `${SITE.url}/unsubscribe?t=${r.unsubscribe_token}`;
       return {
         to: r.email, subject,
-        html: emailLayout(html, `You're receiving this because you subscribe to The Trogon. <a href="${SITE.url}/account" style="color:#666">Email preferences</a> · <a href="${unsub}" style="color:#666">Unsubscribe</a>`),
-        text: `${p.title}\n${p.subtitle || ''}\n\n${excerpt(p.content_html, 600)}\n\nRead it: ${SITE.url}/a/${p.slug}\n\nUnsubscribe: ${unsub}`,
+        html: emailLayout(html, `You're receiving this because you have a Trogon account. <a href="${SITE.url}/account" style="color:#666">Email preferences</a> · <a href="${unsub}" style="color:#666">Stop these emails</a>`),
+        text: `${p.title}\n${p.subtitle || ''}\n\n${excerpt(p.content_html, 600)}\n\nRead it: ${SITE.url}/a/${p.slug}\n\nStop these emails: ${unsub}`,
         headers: { 'List-Unsubscribe': `<${SITE.url}/api/unsubscribe?t=${r.unsubscribe_token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
       };
     });

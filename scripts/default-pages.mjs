@@ -9,8 +9,8 @@ export const DEFAULT_PAGES = [
 <p>We publish analysis, not hot takes. Each piece aims to explain what happened, why it matters, and what is likely to come next, in plain language for readers who want to understand the region rather than just follow it.</p>
 <h2>The Middle East Briefs</h2>
 <p>Alongside our articles, The Trogon publishes near-daily Middle East Briefs: short summaries of the day's most important developments. They appear on our home page and on our WhatsApp channel.</p>
-<h2>Subscribing</h2>
-<p>Subscribing is free. Subscribers receive new articles by email and can read our full archive.</p>
+<h2>Accounts</h2>
+<p>Signing up is free. Everyone with an account receives new articles by email and can read our full archive.</p>
 <h2>Contact</h2>
 <p>Tips, corrections and questions: <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>`,
   },
@@ -19,7 +19,7 @@ export const DEFAULT_PAGES = [
     html: `<p><em>Last updated: see the date at the bottom of this page.</em></p>
 <p>This policy explains what information The Trogon ("we") collects when you use thetrogon.com, and what we do with it. The short version: we collect as little as we can, we never sell your data, and you can delete your account at any time.</p>
 <h2>What we collect</h2>
-<ul><li><p><strong>Account information.</strong> When you subscribe, we store your email address and, if you provide them, your name and a securely hashed password.</p></li>
+<ul><li><p><strong>Account information.</strong> When you sign up, we store your email address and, if you provide them, your name and a securely hashed password.</p></li>
 <li><p><strong>Your activity on the site, when signed in.</strong> Articles you save, sections you follow, your reading history and comments you post. This powers features you use; it is not shared.</p></li>
 <li><p><strong>Anonymous usage statistics.</strong> We count page views and how far articles are read. We do not store IP addresses; visitors are counted using a hash that changes every day and cannot be used to identify you.</p></li>
 <li><p><strong>Push notification tokens,</strong> if you turn on notifications in your browser.</p></li></ul>
@@ -28,7 +28,7 @@ export const DEFAULT_PAGES = [
 <h2>Who processes your data</h2>
 <p>We use a small number of service providers to run the site: our hosting provider, our email delivery provider (to send newsletters and sign-in links), and a privacy-focused analytics service. They process data only on our behalf.</p>
 <h2>Emails</h2>
-<p>Subscribers receive new articles by email. Every email includes a one-click unsubscribe link, and you can change your email preferences from your account page at any time.</p>
+<p>People with accounts receive new articles by email. Every email includes a one-click link to stop them, and you can change your email preferences from your account page at any time.</p>
 <h2>Your choices</h2>
 <p>You can view and change your information, export it, or delete your account from your account page. Deleting your account removes your email address, saved articles, history and comments.</p>
 <h2>Contact</h2>

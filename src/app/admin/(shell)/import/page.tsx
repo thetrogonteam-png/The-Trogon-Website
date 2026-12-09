@@ -10,7 +10,7 @@ export default function ImportPage() {
         <li>Upload it below. You’ll see every post first and can choose its section before anything is imported.</li>
       </ol>
       <SubstackImport sections={SECTIONS.map(s => ({ slug: s.slug, name: s.name }))} />
-      <p className="help" style={{ marginTop: 16 }}>Imported posts keep their original dates and are never emailed. Importing the same zip twice updates posts instead of duplicating them. Your Substack subscriber list is not imported: readers sign up here themselves.</p>
+      <p className="help" style={{ marginTop: 16 }}>Imported posts keep their original dates and are never emailed. Importing the same zip twice updates posts instead of duplicating them. Your Substack email list is not imported: readers sign up here themselves.</p>
     </div>
     <div className="panel">
       <h2>Single articles</h2>

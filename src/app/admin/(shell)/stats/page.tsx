@@ -15,11 +15,11 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
     <div className="tiles">
       <div className="tile"><div className="v">{o!.views.toLocaleString()}</div><div className="l">Page views</div><div className="d">{delta(o!.views, o!.prev_views)}</div></div>
       <div className="tile"><div className="v">{o!.visitors.toLocaleString()}</div><div className="l">Unique visitors</div></div>
-      <div className="tile"><div className="v">{o!.new_subs.toLocaleString()}</div><div className="l">New subscribers</div><div className="d">{delta(o!.new_subs, o!.prev_new_subs)}</div></div>
-      <div className="tile"><div className="v">{o!.subs.toLocaleString()}</div><div className="l">Total subscribers</div></div>
+      <div className="tile"><div className="v">{o!.new_subs.toLocaleString()}</div><div className="l">New accounts</div><div className="d">{delta(o!.new_subs, o!.prev_new_subs)}</div></div>
+      <div className="tile"><div className="v">{o!.subs.toLocaleString()}</div><div className="l">Total accounts</div></div>
     </div>
     <div className="panel"><h2>Page views per day</h2><AreaChart data={views.map(v => ({ day: v.day, v: v.views }))} label="Page views per day" unit="views" /></div>
-    <div className="panel"><h2>Total subscribers</h2><AreaChart data={subs.map(v => ({ day: v.day, v: v.total }))} label="Total subscribers per day" unit="subscribers" /></div>
+    <div className="panel"><h2>Total accounts</h2><AreaChart data={subs.map(v => ({ day: v.day, v: v.total }))} label="Total accounts per day" unit="accounts" /></div>
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.5fr) minmax(0,1fr)', gap: 18 }}>
       <div className="panel"><h2>Articles</h2>
         <table className="data"><thead><tr><th>Article</th><th className="num">Views</th><th className="num">Read to end</th></tr></thead>

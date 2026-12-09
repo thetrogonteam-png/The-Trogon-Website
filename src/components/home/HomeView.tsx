@@ -15,7 +15,7 @@ const summary = (a: Article, n = 220) => a.subtitle || paragraphExcerpt(a.head |
 
 function Kicker({ a, ctx, show = true }: { a: Article; ctx: Ctx; show?: boolean }) {
   if (!show && !ctx.locked.has(a.id)) return null;
-  return <p className="kicker">{show && <Link href={`/s/${a.section}`}>{sectionName(a.section)}</Link>}{ctx.locked.has(a.id) && <span className="lock" title="Sign up to read">Subscribers</span>}</p>;
+  return <p className="kicker">{show && <Link href={`/s/${a.section}`}>{sectionName(a.section)}</Link>}{ctx.locked.has(a.id) && <span className="lock" title="Free with an account"><svg width="9" height="10" viewBox="0 0 10 12" aria-hidden="true"><path d="M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5" stroke="currentColor" strokeWidth="1.5" fill="none" /><rect x="1" y="5" width="8" height="6.5" rx="1.3" fill="currentColor" /></svg>Free with an account</span>}</p>;
 }
 function Img({ a, big, ratio = 'photo' }: { a: Article; big?: boolean; ratio?: 'photo' | 'wide' | 'square' }) {
   if (!a.thumb) return null;
