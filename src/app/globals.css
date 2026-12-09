@@ -683,3 +683,14 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 @media (max-width: 600px) { .lb-card { padding: 14px 14px 6px; } .lb-timeline { padding-left: 22px; } .lb-dot { left: -21px; } .lb-day-head { margin-left: -22px; } }
 .ft-cairo { background: linear-gradient(135deg, #9a6a3e, #5a3a1e); }
 .hsearch-group { margin: 6px 0 0; padding: 8px 14px 4px; border-top: 1px solid var(--rule); font: 700 11px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--teal); }
+
+/* Oil Run */
+.or { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.or-stage { touch-action: none; }
+.or-med { background: linear-gradient(135deg, #2f9fc8, #1d6f99); }
+.or-red { background: linear-gradient(135deg, #c8553d, #7e2a1c); }
+.or-hormuz { background: linear-gradient(135deg, #3f5a5e, #1f2f33); }
+.or-pad { display: none; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 56px); gap: 6px; }
+.or-pad button { border: 0; border-radius: 12px; background: var(--teal); color: #fff; font: 700 20px var(--head); touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 3px 8px rgba(0,0,0,.18); }
+.or-pad button:active { filter: brightness(.82); }
+@media (pointer: coarse) { .or-pad { display: grid; } .or-stage { width: min(480px, 100%, calc((100svh - 140px) * 0.6667)); } .or { scroll-margin-top: 6px; } }

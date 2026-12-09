@@ -7,6 +7,7 @@ import { allow } from '@/lib/ratelimit';
 const GAMES: Record<string, { levels: string[]; max: number }> = {
   'flapping-trogon': { levels: ['jerusalem', 'cairo', 'dubai', 'tehran'], max: 5000 },
   'siege-stack': { levels: ['standard'], max: 50_000_000 },
+  'oil-run': { levels: ['med', 'red', 'hormuz'], max: 5000 },
 };
 /** Saves a finished game; keeps each account's best score per game and level. */
 export async function POST(req: Request) {
