@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 /* Siege & Stack. Build the fort wall (falling blocks) while militants advance across the desert.
    Every completed row draws a militant rocket that blows it up; a row in one colour makes a bigger blast and scores a bonus.
-   When the countdown ends the militants attack the top of the wall, then retreat, and the next wave is faster.
-   You lose only when the blocks reach the top.
+   Points come only from completed rows. Each wave has a points target: reach it before the countdown ends and the militants
+   fall back (the next wave is faster); miss it and they overrun the fort. You also lose if the blocks reach the top.
    Paper cut-out style to match Flapping Trogon. Drawn on a 480x760 logical canvas. */
 
 type Level = 'easy' | 'medium' | 'hard';
@@ -13,10 +13,10 @@ const W = 480, H = 760;
 const COLS = 10, ROWS = 20, HIDDEN = 2, CELL = 28;
 const BX = 20, BY = 172; // board top-left (visible area)
 const PX = 318, PW = 146; // side panel
-const LEVELS: Record<Level, { name: string; tag: string; colors: number; gravity: number }> = {
-  easy: { name: 'Easy', tag: '3 colours', colors: 3, gravity: 900 },
-  medium: { name: 'Medium', tag: '5 colours', colors: 5, gravity: 700 },
-  hard: { name: 'Hard', tag: '7 colours', colors: 7, gravity: 520 },
+const LEVELS: Record<Level, { name: string; tag: string; colors: number; gravity: number; target: number; step: number }> = {
+  easy: { name: 'Easy', tag: '3 colours', colors: 3, gravity: 900, target: 300, step: 150 },
+  medium: { name: 'Medium', tag: '5 colours', colors: 5, gravity: 700, target: 400, step: 200 },
+  hard: { name: 'Hard', tag: '7 colours', colors: 7, gravity: 520, target: 500, step: 250 },
 };
 const waveSeconds = (wave: number) => Math.max(40, 90 - 10 * (wave - 1));
 // Paper block colours; each also carries a small mark so colours can be told apart without colour vision.
@@ -144,7 +144,7 @@ function makeMilitants(wave: number, seed: number): Fighter[] {
 }
 /** Where a fighter stands when the militants are `d` of the way out (1 = horizon, 0 = at the fort). */
 function placeFighter(f: Fighter, d: number) {
-  const near = 1 - d, y = 76 + Math.pow(near, 1.15) * 70 + f.yj * (5 + near * 12), sc = 0.28 + near * 1.05;
+  const near = 1 - d, y = 104 + Math.pow(near, 1.15) * 44 + f.yj * (3 + near * 9), sc = 0.28 + near * 1.05; // feet on the dunes
   return { x: 240 + (f.fx - 0.5) * (170 + 290 * near), y, sc };
 }
 /* Militants are drawn once into small paper sprites (4 walking frames, day and night), then scaled. */
@@ -300,7 +300,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
   const g = useRef({
     mode: 'menu' as Mode, level: 'easy' as Level, board: [] as number[][], cur: null as Piece | null, queue: [] as Next[], bag: [] as Key[],
     hold: null as Next | null, canHold: true, drop: 0, lockT: 0, resets: 0, soft: false,
-    wave: 1, waveT: 0, waveTotal: 1, score: 0, lines: 0, held: 0, attack: -1, attackLeft: 0, attackNext: 0,
+    wave: 1, waveT: 0, waveTotal: 1, score: 0, wavePts: 0, lines: 0, held: 0, attack: -1, attackLeft: 0, attackNext: 0,
     clearing: null as null | { rows: number[]; rocket: boolean[]; t: number; dur: number },
     rockets: [] as Rocket[], bursts: [] as Burst[], bits: [] as Bit[], shake: 0, flash: 0,
     mil: [] as Fighter[], milSeed: 1, repel: -1, banner: { text: '', t: 0 }, t: 0, night: 0, overAt: 0,
@@ -323,6 +323,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
   const nextPiece = (): Next => ({ k: draw7(), c: Math.floor(Math.random() * lv().colors) });
   /** Top of the stack (for topping out). */
   const stackHeight = () => { const b = g.current.board; for (let y = 0; y < ROWS + HIDDEN; y++) if (b[y].some(Boolean)) return ROWS + HIDDEN - y; return 0; };
+  const target = () => lv().target + lv().step * (g.current.wave - 1);
   const gravityMs = () => Math.max(70, lv().gravity * Math.pow(0.85, g.current.wave - 1));
 
   const finish = useCallback((why: string) => {
@@ -370,7 +371,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
     const s = g.current; if (!s.cur || s.cur.k === 'O') return;
     for (const [kx, ky] of KICKS) { const p = { ...s.cur, r: s.cur.r + dir, x: s.cur.x + kx, y: s.cur.y + ky }; if (fits(p)) { s.cur = p; if (s.resets < 15) { s.lockT = 0; s.resets++; } play('rotate'); return; } }
   };
-  const hardDrop = () => { const s = g.current; if (!s.cur) return; let n = 0; while (tryMove(0, 1)) n++; s.score += n * 2; lockPiece(); };
+  const hardDrop = () => { const s = g.current; if (!s.cur) return; let n = 0; while (tryMove(0, 1)) n++; lockPiece(); };
   const holdPiece = () => {
     const s = g.current; if (!s.cur || !s.canHold) return;
     const was = s.hold; s.hold = { k: s.cur.k, c: s.cur.c };
@@ -383,10 +384,10 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
     const s = g.current;
     Object.assign(s, { level: l, board: Array.from({ length: ROWS + HIDDEN }, () => Array(COLS).fill(0)), cur: null, bag: [], hold: null, canHold: true,
       wave: 1, waveTotal: waveSeconds(1) * 1000, waveT: waveSeconds(1) * 1000, score: 0, lines: 0, held: 0, clearing: null, rockets: [], bursts: [], bits: [],
-      shake: 0, flash: 0, milSeed: Math.floor(Math.random() * 1e9), repel: -1, attack: -1, attackLeft: 0, keys: {} });
+      shake: 0, flash: 0, milSeed: Math.floor(Math.random() * 1e9), repel: -1, attack: -1, attackLeft: 0, wavePts: 0, keys: {} });
     s.queue = [nextPiece(), nextPiece(), nextPiece()];
     s.mil = makeMilitants(1, s.milSeed);
-    s.banner = { text: 'Wave 1: the militants are coming', t: 2600 };
+    s.banner = { text: `Wave 1: score ${LEVELS[l].target} before they arrive`, t: 2800 };
     setLevel(l); s.mode = 'ready'; setMode('ready'); canvas.current?.focus({ preventScroll: true });
     if (matchMedia('(pointer: coarse)').matches) canvas.current?.closest('.ss')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
@@ -416,37 +417,34 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
         if (!s.clearing && s.cur) {
           s.drop += ms;
           const interval = s.soft ? Math.min(45, gravityMs()) : gravityMs();
-          while (s.drop >= interval && s.cur) { s.drop -= interval; if (tryMove(0, 1)) { if (s.soft) s.score += 1; } else break; }
+          while (s.drop >= interval && s.cur) { s.drop -= interval; if (!tryMove(0, 1)) break; }
           if (s.cur && !fits({ ...s.cur, y: s.cur.y + 1 })) { s.lockT += ms; if (s.lockT > 480) lockPiece(); } else s.lockT = 0;
         }
         // the militants arrive: they fire at the top of the wall, then fall back
-        if (s.waveT <= 0 && s.attack < 0 && s.repel < 0) {
-          s.attack = 0; s.attackLeft = Math.min(8, 2 + s.wave); s.attackNext = 300;
-          s.banner = { text: `Wave ${s.wave}: they’re attacking the wall!`, t: 2200 };
+        if (s.waveT <= 0 && s.attack < 0 && s.repel < 0 && !s.clearing) { // missed the target: the militants storm the fort
+          s.attack = 0; s.cur = null; s.attackNext = 250; play('fall');
+          s.attackLeft = Math.min(14, 3 + s.board.filter(row => row.some(Boolean)).length);
+          s.banner = { text: 'The militants are storming the fort!', t: 3000 };
         }
       }
       if (s.attack >= 0 && s.mode === 'play') {
         s.attack += ms; s.attackNext -= ms;
         if (s.attackLeft > 0 && s.attackNext <= 0) {
-          s.attackLeft--; s.attackNext = 280 + Math.random() * 160;
-          // aim at a block near the top of the wall (or the parapet if the wall is empty)
-          const tops: [number, number][] = [];
-          for (let y = 0; y < ROWS + HIDDEN && tops.length < 30; y++) for (let x = 0; x < COLS; x++) if (s.board[y][x]) tops.push([x, y]);
-          const [cx, cy] = tops.length ? tops[Math.floor(Math.random() * Math.min(tops.length, 14))] : [Math.floor(Math.random() * COLS), ROWS + HIDDEN - 1];
+          s.attackLeft--; s.attackNext = 170 + Math.random() * 120;
+          const rows: number[] = []; for (let y = 0; y < ROWS + HIDDEN; y++) if (s.board[y].some(Boolean)) rows.push(y);
+          const y = rows.length ? rows[Math.floor(Math.random() * rows.length)] : ROWS + HIDDEN - 1 - Math.floor(Math.random() * 4);
           const at = launchPoint(s.mil, 0);
-          s.rockets.push({ sx: at.x, sy: at.y, tx: BX + cx * CELL + CELL / 2, ty: BY + (cy - HIDDEN) * CELL + CELL / 2, t: 0, dur: 440, row: cy, col: cx, hit: false, attack: true });
+          s.rockets.push({ sx: at.x, sy: at.y, tx: BX + 20 + Math.random() * (COLS * CELL - 40), ty: BY + (y - HIDDEN) * CELL + CELL / 2, t: 0, dur: 400, row: y, hit: false, attack: true });
           play('whoosh');
         }
-        if (s.attackLeft <= 0 && !s.rockets.some(r => r.attack)) {
-          s.attack = -1; s.repel = 0; s.held++; s.score += 500 * s.wave; play('held');
-          s.banner = { text: `Wave ${s.wave} survived! +${(500 * s.wave).toLocaleString()}`, t: 2000 };
-        }
+        if (s.attackLeft <= 0 && !s.rockets.some(r => r.attack) && s.attack > 1200)
+          finish(`The militants overran the fort in wave ${s.wave}. You had ${s.wavePts.toLocaleString()} of the ${target().toLocaleString()} points needed.`);
       }
       if (s.repel >= 0 && s.mode === 'play') {
         s.repel += ms;
         if (s.repel > 1800) {
-          s.repel = -1; s.wave++; s.waveTotal = waveSeconds(s.wave) * 1000; s.waveT = s.waveTotal; s.milSeed++; s.mil = makeMilitants(s.wave, s.milSeed);
-          s.banner = { text: `Wave ${s.wave}: they’re faster now`, t: 2200 };
+          s.repel = -1; s.wave++; s.wavePts = 0; s.waveTotal = waveSeconds(s.wave) * 1000; s.waveT = s.waveTotal; s.milSeed++; s.mil = makeMilitants(s.wave, s.milSeed);
+          s.banner = { text: `Wave ${s.wave}: score ${target().toLocaleString()}, they’re faster`, t: 2400 };
         }
       }
       // line clears and rockets
@@ -455,9 +453,13 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
         if (c.t >= c.dur) {
           const n = c.rows.length, rockets = c.rocket.filter(Boolean).length; // rockets = rows in one colour
           s.board = s.board.filter((_, y) => !c.rows.includes(y)); while (s.board.length < ROWS + HIDDEN) s.board.unshift(Array(COLS).fill(0));
-          s.lines += n; s.score += [0, 100, 300, 500, 800][n] * s.wave + rockets * 500 * s.wave;
-          if (rockets) s.banner = { text: `Same-colour row! +${(rockets * 500 * s.wave).toLocaleString()}`, t: 1500 };
-          s.clearing = null; if (s.mode === 'play') spawn();
+          const pts = [0, 100, 300, 500, 800][n] + rockets * 500;
+          s.lines += n; s.score += pts; if (s.attack < 0 && s.repel < 0) s.wavePts += pts;
+          s.banner = { text: rockets ? `Same-colour row! +${pts.toLocaleString()}` : `+${pts.toLocaleString()}`, t: 1300 };
+          if (s.attack < 0 && s.repel < 0 && s.wavePts >= target()) { // target reached: they fall back
+            s.repel = 0; s.held++; play('held'); s.banner = { text: `Wave ${s.wave} cleared! They’re falling back`, t: 2000 };
+          }
+          s.clearing = null; if (s.mode === 'play' && s.attack < 0) spawn();
         }
       }
       if (active || s.mode === 'over') {
@@ -466,12 +468,12 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
           if (r.t > 0 && r.t < r.dur && Math.random() < 0.5) { const k = r.t / r.dur, p = rocketPos(r, k); s.bits.push({ x: p.x, y: p.y, vx: 0, vy: -0.2, life: 0, max: 40, size: 5 + Math.random() * 3, color: '', smoke: true }); }
           if (!r.hit && r.t >= r.dur) {
             r.hit = true; play('boom'); s.shake = reduced.current ? 0 : r.big ? 14 : 8; s.flash = r.big ? 0.4 : 0.22;
-            s.bursts.push({ x: r.tx, y: r.ty, t: 0, max: r.big ? 46 : 34, size: r.big ? 1.9 : r.attack ? 0.7 : 1.15 });
+            s.bursts.push({ x: r.tx, y: r.ty, t: 0, max: r.big ? 46 : 34, size: r.big ? 1.9 : r.attack ? 1 : 1.15 });
             if (r.big) for (let i = 0; i < 3; i++) s.bursts.push({ x: BX + 30 + i * 110, y: r.ty + (Math.random() - .5) * 10, t: -4 - i * 3, max: 38, size: 0.9 });
             const row = s.board[r.row] ?? [];
-            const hitCols = r.attack ? [r.col!, r.col! + (Math.random() < 0.5 ? -1 : 1)].filter(x => x >= 0 && x < COLS) : row.map((_, x) => x);
+            const hitCols = row.map((_, x) => x);
             hitCols.forEach(x => { const v = row[x]; if (!v) return; for (let i = 0; i < (r.attack ? 5 : 3); i++) s.bits.push({ x: BX + x * CELL + CELL / 2, y: r.ty, vx: (Math.random() - .5) * 7, vy: -2 - Math.random() * 5, life: 0, max: 50 + Math.random() * 30, size: 6 + Math.random() * 6, color: COLORS[v - 1] }); });
-            if (r.attack && s.board[r.row]) for (const x of hitCols) s.board[r.row][x] = 0; // knocks a hole in the wall
+            if (r.attack && s.board[r.row]) s.board[r.row] = s.board[r.row].map(() => 0); // the assault destroys the row
           }
         }
         s.rockets = s.rockets.filter(r => r.t < r.dur + 50);
@@ -492,8 +494,14 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       const d = s.mode === 'menu' ? 1 : s.attack >= 0 ? 0 : s.repel >= 0 ? Math.min(1, s.repel / 1800) * 0.7 : Math.max(0, s.waveT / s.waveTotal);
       const fade = s.repel >= 0 ? Math.max(0, 1 - s.repel / 1500) : 1;
       if (s.mil.length && fade > 0) {
-        const near = 1 - d; ctx.fillStyle = mix('#f3d9a8', '#5d4e6c', n); ctx.globalAlpha = 0.85 * fade;
-        for (let i = 0; i < 9; i++) { const x = 240 + (i - 4) * (22 + 40 * near), y = 74 + Math.pow(near, 1.15) * 66 - 6; ctx.beginPath(); ctx.arc(x + Math.sin(s.t * 0.05 + i) * 4, y, 8 + near * 12, 0, Math.PI * 2); ctx.fill(); }
+        // dust kicked up behind and around their feet: low, soft, drifting sand
+        const near = 1 - d, footY = 104 + Math.pow(near, 1.15) * 44, spread = 170 + 290 * near;
+        for (let i = 0; i < 26; i++) {
+          const ph = (s.t * 0.004 + i * 0.37) % 1, fx = ((i * 0.61803) % 1 - 0.5) * spread * 1.1 + 240 + Math.sin(i * 2.3) * 8;
+          const rx = (10 + (i % 5) * 4) * (0.5 + near) * (0.6 + ph), ry = rx * 0.32;
+          ctx.globalAlpha = fade * (1 - ph) * (n > 0.5 ? 0.28 : 0.42); ctx.fillStyle = mix(i % 2 ? '#e9cf9e' : '#d9b980', '#5d4e6c', n);
+          ctx.beginPath(); ctx.ellipse(fx - ph * 14 * (0.5 + near), footY - 2 - ph * (6 + near * 14), rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.globalAlpha = 1;
         const marching = s.mode === 'play' || s.mode === 'ready';
         for (const fi of s.mil) { const p = placeFighter(fi, d); drawFighter(ctx, A.mil, fi, p.x, p.y, p.sc, marching ? s.t : 0, n, fade); }
@@ -528,11 +536,11 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       title(`WAVE ${s.wave} · MILITANTS`, c1[0]);
       const secs = Math.max(0, Math.ceil(s.waveT / 1000)), urgent = secs <= 15 && s.mode === 'play' && s.attack < 0 && s.repel < 0;
       ctx.fillStyle = urgent ? '#d8342a' : ink; ctx.font = '900 30px Merriweather, Georgia, serif';
-      ctx.fillText(s.attack >= 0 ? 'Attack!' : s.repel >= 0 ? 'Retreat' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, PX + 12, c1[0] + 56);
+      ctx.fillText(s.attack >= 0 ? 'Overrun!' : s.repel >= 0 ? 'Cleared' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, PX + 12, c1[0] + 56);
       ctx.fillStyle = mix('#ece2cf', '#3e3858', n); rr(ctx, PX + 12, c1[0] + 66, PW - 24, 8, 4); ctx.fill();
       ctx.fillStyle = urgent || s.attack >= 0 ? '#d8342a' : '#c97b2a'; rr(ctx, PX + 12, c1[0] + 66, Math.max(8, (PW - 24) * (1 - d)), 8, 4); ctx.fill();
-      ctx.fillStyle = mute; ctx.font = '700 10.5px Merriweather, Georgia, serif'; ctx.fillText('When they arrive', PX + 12, c1[0] + 96);
-      ctx.fillStyle = ink; ctx.font = '900 15px Merriweather, Georgia, serif'; ctx.fillText(`${Math.min(8, 2 + s.wave)} rockets`, PX + 12, c1[0] + 115);
+      ctx.fillStyle = mute; ctx.font = '700 10.5px Merriweather, Georgia, serif'; ctx.fillText('Points needed', PX + 12, c1[0] + 96);
+      const met = s.wavePts >= target() || s.repel >= 0; ctx.fillStyle = met ? '#2f8a3a' : ink; ctx.font = '900 15px Merriweather, Georgia, serif'; ctx.fillText(`${Math.min(s.wavePts, target()).toLocaleString()} / ${target().toLocaleString()}${met ? ' ✓' : ''}`, PX + 12, c1[0] + 115);
       const mini = (p: Next, cx: number, cy: number, size: number) => {
         const cs = cellsOf(p.k, 0), xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
         const w = (Math.max(...xs) - Math.min(...xs) + 1) * size, h = (Math.max(...ys) - Math.min(...ys) + 1) * size;
@@ -545,7 +553,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       title('SCORE', c4[0]);
       ctx.fillStyle = ink; ctx.font = '900 26px Merriweather, Georgia, serif'; ctx.fillText(s.score.toLocaleString(), PX + 12, c4[0] + 52);
       ctx.font = '700 11.5px Merriweather, Georgia, serif'; ctx.fillStyle = mute;
-      ctx.fillText(`Lines ${s.lines}`, PX + 12, c4[0] + 80); ctx.fillText(`Waves survived ${s.held}`, PX + 12, c4[0] + 100);
+      ctx.fillText(`Lines ${s.lines}`, PX + 12, c4[0] + 80); ctx.fillText(`Waves cleared ${s.held}`, PX + 12, c4[0] + 100);
       ctx.fillText(`Best ${(bestRef.current[s.level] ?? 0).toLocaleString()}`, PX + 12, c4[0] + 120);
       ctx.fillText(`${L.name} · ${L.tag}`, PX + 12, c4[0] + 146);
       // rockets, bursts, debris
@@ -609,7 +617,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
     const k = scale(), dx = (e.clientX - t.x) * k, dy = (e.clientY - t.y) * k;
     while (dx - t.mx > CELL) { t.mx += CELL; t.moved = true; tryMove(1, 0); }
     while (t.mx - dx > CELL) { t.mx -= CELL; t.moved = true; tryMove(-1, 0); }
-    while (dy - t.my > CELL) { t.my += CELL; t.moved = true; if (tryMove(0, 1)) s.score += 1; }
+    while (dy - t.my > CELL) { t.my += CELL; t.moved = true; tryMove(0, 1); }
   };
   const onUp = (e: React.PointerEvent) => {
     const t = touch.current; touch.current = null; const s = g.current; if (!t) return;
@@ -628,7 +636,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
   });
 
   const L = LEVELS[level];
-  const shareText = `I scored ${result.score.toLocaleString()} in Siege & Stack (${L.name}) and survived ${result.waves} wave${result.waves === 1 ? '' : 's'} of militants. Can you beat it?`;
+  const shareText = `I scored ${result.score.toLocaleString()} in Siege & Stack (${L.name}) and cleared ${result.waves} wave${result.waves === 1 ? '' : 's'} of militants. Can you beat it?`;
   const enc = encodeURIComponent;
   return (
     <div className="ss">
@@ -639,11 +647,11 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
         {mode === 'menu' && (
           <div className="ft-overlay">
             <h2>Siege &amp; Stack</h2>
-            <p>Militants are crossing the desert. Every row you complete draws one of their rockets, which blows it up. A row in one colour makes a bigger blast and scores a bonus. When the timer runs out they attack the top of your wall, then fall back, and the next wave is faster. Don’t let the wall reach the top.</p>
+            <p>Militants are crossing the desert. You score only by completing rows, and each one draws a militant rocket that blows it up (one-colour rows score a big bonus). Reach each wave’s points target before the timer runs out, or the militants overrun the fort.</p>
             <div className="ft-cities">
               {(Object.keys(LEVELS) as Level[]).map(l => (
                 <button key={l} className={`ft-city ss-${l}`} onClick={() => start(l)}>
-                  <strong>{LEVELS[l].name}</strong><span>{LEVELS[l].tag}</span><small>Your best: {(best[l] ?? 0).toLocaleString()}</small>
+                  <strong>{LEVELS[l].name}</strong><span>{LEVELS[l].tag}</span><small>First target {LEVELS[l].target} points · Your best: {(best[l] ?? 0).toLocaleString()}</small>
                 </button>))}
             </div>
             <p className="ft-keys"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> rotate · <kbd>↓</kbd> faster · <kbd>Space</kbd> drop · <kbd>C</kbd> hold</p>
@@ -655,9 +663,9 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
         {mode === 'paused' && <div className="ft-overlay ft-over"><h2>Paused</h2><div className="ft-btns"><button className="btn" onClick={() => pause(false)}>Resume</button><button className="btn ghost" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>Quit</button></div></div>}
         {mode === 'over' && (
           <div className="ft-overlay ft-over">
-            <h2>{newBest ? 'New personal best!' : 'The wall is full'}</h2>
+            <h2>{newBest ? 'New personal best!' : 'The fort fell'}</h2>
             <p>{result.why}</p>
-            <div className="ft-scores"><div><span>Score</span><strong>{result.score.toLocaleString()}</strong></div><div><span>Best · {L.name}</span><strong>{(best[level] ?? result.score).toLocaleString()}</strong></div><div><span>Waves survived</span><strong>{result.waves}</strong></div></div>
+            <div className="ft-scores"><div><span>Score</span><strong>{result.score.toLocaleString()}</strong></div><div><span>Best · {L.name}</span><strong>{(best[level] ?? result.score).toLocaleString()}</strong></div><div><span>Waves cleared</span><strong>{result.waves}</strong></div></div>
             <div className="ft-btns">
               <button className="btn" onClick={() => start(level)}>Play again</button>
               <button className="btn ghost" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>Change level</button>
@@ -675,7 +683,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
         <button {...press(() => tryMove(-1, 0), true)} aria-label="Move left">◀</button>
         <button {...press(() => rotate(1))} aria-label="Rotate">⟳</button>
         <button {...press(() => tryMove(1, 0), true)} aria-label="Move right">▶</button>
-        <button {...press(() => { if (tryMove(0, 1)) g.current.score += 1; }, true)} aria-label="Move down">▼</button>
+        <button {...press(() => { tryMove(0, 1); }, true)} aria-label="Move down">▼</button>
         <button {...press(hardDrop)} aria-label="Drop">⤓</button>
         <button {...press(holdPiece)} aria-label="Hold piece">Hold</button>
       </div>

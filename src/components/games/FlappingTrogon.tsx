@@ -267,6 +267,54 @@ function drawFires(ctx: CanvasRenderingContext2D, off: number, t: number, n: num
   }
 }
 
+/* ---------- Dubai: flashy cars on the road ---------- */
+type Car = { x: number; lane: 0 | 1; vx: number; kind: 'super' | 'suv' | 'limo'; color: string; trim: string };
+const CAR_STYLES: { kind: Car['kind']; color: string; trim: string }[] = [
+  { kind: 'super', color: '#9be22d', trim: '#1c1c1c' }, { kind: 'super', color: '#ff7a1a', trim: '#1c1c1c' }, { kind: 'super', color: '#ff6fb1', trim: '#1c1c1c' },
+  { kind: 'super', color: '#d4af37', trim: '#1c1c1c' }, { kind: 'suv', color: '#1e1e22', trim: '#c8c8c8' }, { kind: 'suv', color: '#f4f1ea', trim: '#2a2a2a' },
+  { kind: 'suv', color: '#d4af37', trim: '#2a2a2a' }, { kind: 'limo', color: '#f4f1ea', trim: '#1e1e22' }, { kind: 'limo', color: '#1e1e22', trim: '#cfc3a0' },
+];
+function newCar(lane: 0 | 1): Car {
+  const st = CAR_STYLES[Math.floor(Math.random() * CAR_STYLES.length)], fast = st.kind === 'super' ? 1.6 : 0;
+  return lane === 0 ? { x: W + 90, lane, vx: -(5 + fast + Math.random() * 1.5), ...st } : { x: -90, lane, vx: 3 + fast + Math.random() * 1.2, ...st };
+}
+function drawCar(ctx: CanvasRenderingContext2D, car: Car, t: number, night: number) {
+  const base = car.lane === 0 ? GROUND + 33 : GROUND + 76, sc = car.lane === 0 ? 1.08 : 1.3, dir = Math.sign(car.vx);
+  const body = mix(car.color, '#141428', night * 0.45), glass = mix('#2c3e50', '#0d1424', night), rim = mix('#d7d7d7', '#6b6b78', night);
+  ctx.save(); ctx.translate(car.x, base); ctx.scale(sc * dir, sc);
+  ctx.fillStyle = 'rgba(20,15,10,.35)'; ctx.beginPath(); ctx.ellipse(0, 1, 40, 4, 0, 0, Math.PI * 2); ctx.fill(); // road shadow
+  shadow(ctx, 6, 2, 3, 'rgba(20,15,10,.35)'); ctx.fillStyle = body; ctx.beginPath();
+  let wheels: number[] = [], r = 6.5;
+  if (car.kind === 'super') { // low wedge supercar
+    for (const [px, py] of [[-36, -3], [-36, -11], [-20, -13], [-6, -21], [10, -21], [26, -12], [36, -9], [38, -3]]) ctx.lineTo(px, py);
+    ctx.closePath(); ctx.fill(); noShadow(ctx);
+    ctx.fillStyle = glass; ctx.beginPath(); ctx.moveTo(-14, -14); ctx.lineTo(-4, -19.5); ctx.lineTo(9, -19.5); ctx.lineTo(20, -13); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = car.trim; ctx.fillRect(-37, -9, 5, 3); ctx.fillRect(-12, -4, 16, 2); // spoiler lip + side intake
+    wheels = [-22, 24];
+  } else if (car.kind === 'suv') { // boxy luxury off-roader
+    ctx.roundRect(-33, -28, 64, 24, 3); ctx.fill(); noShadow(ctx);
+    ctx.fillStyle = glass; ctx.fillRect(-26, -25, 15, 9); ctx.fillRect(-8, -25, 15, 9); ctx.fillRect(10, -25, 12, 9);
+    ctx.fillStyle = car.trim; ctx.fillRect(-35, -10, 68, 3); ctx.beginPath(); ctx.arc(-35, -16, 6, 0, Math.PI * 2); ctx.fill(); // trim + spare wheel
+    wheels = [-20, 20]; r = 7.5;
+  } else { // long luxury saloon with a tall grille
+    for (const [px, py] of [[-40, -3], [-40, -13], [-24, -14], [-16, -24], [10, -24], [16, -15], [38, -14], [40, -3]]) ctx.lineTo(px, py);
+    ctx.closePath(); ctx.fill(); noShadow(ctx);
+    ctx.fillStyle = car.trim; ctx.fillRect(-40, -14, 80, 2.2); // two-tone line
+    ctx.fillStyle = glass; ctx.fillRect(-13, -22, 10, 7); ctx.fillRect(-1, -22, 9, 7);
+    ctx.fillStyle = rim; ctx.fillRect(37, -14, 3, 9); // grille
+    wheels = [-26, 26]; r = 7;
+  }
+  // lights: headlights at the front, tail lights at the back; beams at night
+  ctx.fillStyle = '#fff6c8'; ctx.fillRect(car.kind === 'limo' ? 33 : 32, -11, 5, 2.5); ctx.fillStyle = '#e8342b'; ctx.fillRect(car.kind === 'super' ? -36 : -34, -10, 3, 3);
+  if (night > 0.3) { ctx.globalAlpha = 0.35 * night; ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.moveTo(37, -10); ctx.lineTo(95, -16); ctx.lineTo(95, 2); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; }
+  for (const wx of wheels) { // spinning rims
+    ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(wx, -r + 1, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = rim; ctx.lineWidth = 1.6; const a = t * 0.5;
+    for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(wx + Math.cos(a + k * 2.09) * r * 0.65, -r + 1 + Math.sin(a + k * 2.09) * r * 0.65); ctx.lineTo(wx - Math.cos(a + k * 2.09) * r * 0.65, -r + 1 - Math.sin(a + k * 2.09) * r * 0.65); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
 /* ---------- articles to collect (paper cards) ---------- */
 function drawArticle(ctx: CanvasRenderingContext2D, it: Item, t: number) {
   const bob = Math.sin(t * 0.06 + it.y * 0.1) * 3; // gentle float, no wobble
@@ -319,7 +367,7 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
   const mutedRef = useRef(true);
   const g = useRef({
     mode: 'menu' as Mode, city: 'jerusalem' as City, y: H / 2 - 40, vy: 0, rot: 0, flapT: 0, dist: 0, t: 0,
-    obs: [] as Obstacle[], items: [] as Item[], parts: [] as Particle[], blasts: [] as Blast[], nextBlast: 60,
+    obs: [] as Obstacle[], items: [] as Item[], parts: [] as Particle[], blasts: [] as Blast[], nextBlast: 60, cars: [] as Car[], nextCar: [40, 90],
     shake: 0, flash: 0, score: 0, arts: 0, speed: 2.5, night: 0, overAt: 0, seed: 1,
   });
   const layers = useRef<Partial<Record<City, Layers>>>({});
@@ -427,6 +475,12 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
         if (s.y < H + 120) { s.vy = Math.min(MAX_FALL * 1.4, s.vy + GRAVITY * dt); s.y += s.vy * dt; s.rot = Math.min(2.2, s.rot + 0.09 * dt); } // tumbles off the screen
       }
       if (s.flapT > 0) s.flapT -= dt;
+      // Dubai traffic: cars cruise by in both lanes
+      if (s.city === 'dubai') {
+        for (const lane of [0, 1] as const) { s.nextCar[lane] -= dt; if (s.nextCar[lane] <= 0) { s.cars.push(newCar(lane)); s.nextCar[lane] = 70 + Math.random() * 130; } }
+        for (const car of s.cars) car.x += car.vx * dt;
+        s.cars = s.cars.filter(car => car.x > -120 && car.x < W + 120);
+      } else if (s.cars.length) s.cars = [];
 
       /* Tehran: air strikes in the distance */
       if (s.city === 'tehran') {
@@ -503,6 +557,7 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
       const go = -(s.dist % 48);
       if (c === 'dubai') { ctx.fillStyle = n > 0.5 ? '#c9b26a' : '#f4d35e'; for (let x = go; x < W; x += 48) ctx.fillRect(x, GROUND + 40, 26, 5); }
       else { ctx.fillStyle = mix(c === 'jerusalem' ? '#dcb877' : '#6a5c52', c === 'jerusalem' ? '#454060' : '#231c1a', n); for (let x = go; x < W + 48; x += 48) { ctx.fillRect(x + 4, GROUND + 16, 40, 22); ctx.fillRect(x + 28, GROUND + 46, 40, 22); } }
+      if (c === 'dubai') for (const lane of [0, 1]) for (const car of s.cars) if (car.lane === lane) drawCar(ctx, car, s.t, n);
       if (c === 'tehran') { ctx.fillStyle = n > 0.5 ? '#141010' : '#3a302c'; const r = rng(11); for (let i = 0; i < 12; i++) { const x = ((r() * W * 2 - s.dist) % (W + 40) + W + 40) % (W + 40) - 20; ctx.beginPath(); ctx.moveTo(x, GROUND + 12 + r() * 50); ctx.lineTo(x + 8 + r() * 8, GROUND + 6 + r() * 50); ctx.lineTo(x + 14, GROUND + 16 + r() * 50); ctx.fill(); } }
       // sparks & debris (little paper bits)
       for (const p of s.parts) if (p.kind !== 'smoke') { ctx.globalAlpha = 1 - p.life / p.max; ctx.fillStyle = p.color; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.life * 0.2); ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7); ctx.restore(); }
