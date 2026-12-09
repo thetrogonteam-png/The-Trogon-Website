@@ -86,14 +86,9 @@ export default async function ArticlePage({ params, searchParams }: P) {
           <h1 className="hed">{post.title}</h1>
           {post.subtitle && <p className="dek">{post.subtitle}</p>}
         </header>
-        {post.cover_image && (
-          <figure className="cover">
-            <img src={post.cover_image} alt={post.cover_caption || ''} />
-            {post.cover_caption && <figcaption>{post.cover_caption}</figcaption>}
-            {post.cover_credit && <p className="credit">{post.cover_credit}</p>}
-          </figure>
-        )}
         <hr className="tr-rule" />
+        {/* Older posts whose only picture was the old lead-picture field still show it, as their first picture. */}
+        {post.cover_image && !/<img\s/.test(post.content_html) && <div className="prose"><figure className="fig fig-normal"><img src={post.cover_image} alt="" />{post.cover_caption && <figcaption>{post.cover_caption}</figcaption>}</figure></div>}
         <div className={`prose ${acc.open ? '' : 'paywalled'}`} dangerouslySetInnerHTML={{ __html: html }} />
         {acc.open && outro.length > 0 && <div className="tr-note tr-outro">{outro.map((l, i) => <p key={i} dangerouslySetInnerHTML={{ __html: l }} />)}</div>}
         {!acc.open && (

@@ -21,7 +21,7 @@ export function articleEmailHtml(p: { title: string; subtitle: string; slug: str
     .replace(/ (srcset|sizes|loading|decoding)="[^"]*"/g, '')
     .replace(/<img /g, '<img style="max-width:100%;height:auto;display:block;margin:0 auto;border:1px solid #0e6462;box-sizing:border-box" width="536" ')
     .replace(/<figure[^>]*>/g, '<figure style="margin:24px 0">')
-    .replace(/<figcaption>/g, '<figcaption style="font:13px/1.4 Arial,sans-serif;color:#666;margin-top:6px">')
+    .replace(/<figcaption>/g, '<figcaption style="font:italic bold 14px/1.4 Merriweather,Georgia,serif;color:#111;text-align:center;margin-top:6px">')
     .replace(/<h2>/g, '<h2 style="font-size:23px;line-height:1.25;margin:28px 0 10px">')
     .replace(/<h3>/g, '<h3 style="font-size:19px;margin:24px 0 8px">')
     // The Trogon layout: Questions & Feedback box and the sign-off
@@ -33,15 +33,12 @@ export function articleEmailHtml(p: { title: string; subtitle: string; slug: str
     .replace(/<aside class="pullquote">/g, '<aside style="margin:26px 0;padding:14px 0;border-top:2px solid #000;border-bottom:1px solid #ccc;font-size:22px;line-height:1.35">')
     .replace(/<a class="file-card" href="([^"]+)"[\s\S]*?<strong>([\s\S]*?)<\/strong>[\s\S]*?<\/a>/g, '<p><a href="$1" style="color:#0e6462;font-weight:bold">Download: $2</a></p>')
     .replace(/<a (?![^>]*style=)/g, '<a style="color:#0e6462" ');
-  const cover = p.cover_image ? `<img src="${p.cover_image}" alt="" style="width:100%;height:auto;display:block;margin:0 0 6px;border:1px solid #0e6462;box-sizing:border-box">`
-    + (p.cover_caption ? `<p style="font:italic bold 14px/1.4 Georgia,serif;color:#111;text-align:center;margin:0 0 2px">${esc(p.cover_caption)}</p>` : '')
-    + (p.cover_credit ? `<p style="font:10px Georgia,serif;color:#777;text-align:center;margin:0">${esc(p.cover_credit)}</p>` : '') : '';
   const date = p.published_at ? new Date(p.published_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) : '';
   const box = (lines: string[]) => lines.length ? `<div style="background:#e9f2f1;border-left:3px solid #0e6462;padding:12px 16px 2px;margin:0 0 20px;font-style:italic">${lines.map(l => `<p style="margin:0 0 10px">${l.replace(/<a /g, '<a style="color:#0e6462;font-weight:bold" ')}</p>`).join('')}</div>` : '';
   return abs(`${box(notes.intro)}${date ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border-bottom:2px solid #0e6462"><tr><td style="font:bold 14px Georgia,serif;color:#111;padding:0 0 8px 6px">${date}</td><td align="right" style="font:bold 14px Georgia,serif;color:#111;padding:0 6px 8px 0">${p.issue_number ? `Issue #${p.issue_number}` : ''}</td></tr></table>` : ''}
 <p style="font:600 13px Arial,sans-serif;color:#0e6462;margin:0 0 8px">${esc(sectionName(p.section))}</p>
 <h1 style="font:bold 32px/1.18 Merriweather,Georgia,serif;margin:0 0 10px"><a href="${url}" style="color:#000;text-decoration:none">${esc(p.title)}</a></h1>
-${p.subtitle ? `<p style="font-size:20px;line-height:1.4;color:#555;margin:0 0 22px">${esc(p.subtitle)}</p>` : ''}${cover}<div style="border-top:2px solid #0e6462;margin:16px 0 22px"></div>${body}<div style="margin-top:26px"></div>${box(notes.outro)}
+${p.subtitle ? `<p style="font-size:20px;line-height:1.4;color:#555;margin:0 0 22px">${esc(p.subtitle)}</p>` : ''}<div style="border-top:2px solid #0e6462;margin:16px 0 22px"></div>${body}<div style="margin-top:26px"></div>${box(notes.outro)}
 <p style="margin:30px 0 0"><a href="${url}" style="display:inline-block;background:#0e6462;color:#fff;text-decoration:none;font:600 15px Arial,sans-serif;padding:12px 22px">Read on thetrogon.com</a></p>`);
 }
 

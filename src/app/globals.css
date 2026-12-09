@@ -208,7 +208,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .prose hr::before { content: '◆ ◆ ◆'; color: var(--teal); letter-spacing: 1em; font-size: 10px; }
 .prose figure { margin: 1.6em 0; }
 .prose figure img { display: block; width: 100%; }
-.prose figcaption { font: 13px/1.45 var(--sans); color: var(--muted); margin-top: 8px; }
+.prose figcaption { font: italic 700 14px/1.45 var(--head); color: var(--ink); text-align: center; margin-top: 8px; } /* every caption: Merriweather bold italic */
 .prose figure.fig-wide { margin-left: -90px; margin-right: -90px; }
 .prose figure.page { border: 1px solid var(--rule); }
 .prose figure.gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
@@ -610,3 +610,5 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
   .tr .tr-intro { margin: 0 0 10pt; }
   .tr .tr-outro { margin: 10pt 0 0; break-inside: avoid; }
 }
+
+@media print { .prose figcaption { font-size: 9.5pt; } }

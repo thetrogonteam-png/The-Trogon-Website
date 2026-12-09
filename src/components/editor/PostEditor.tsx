@@ -149,7 +149,6 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
     schedule();
   };
 
-  const cover = async () => { const [f] = await pickFiles('image/*'); if (!f) return; try { const r = await upload(f); set('cover_image', r.url); } catch (e: any) { alert(e.message); } };
   const statusText = save === 'saving' ? 'Saving…' : save === 'dirty' ? 'Unsaved changes' : save === 'error' ? `Not saved: ${error}` : `Saved ${new Date(savedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
 
   return (
@@ -182,14 +181,6 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
         </div>
         <Grow className="ed-title" value={meta.title} onChange={v => set('title', v)} placeholder="Headline" label="Headline" />
         <Grow className="ed-sub" value={meta.subtitle} onChange={v => set('subtitle', v)} placeholder="Subheadline: one sentence on why this matters" label="Subheadline" />
-        <div className="ed-cover">
-          {meta.cover_image ? (<div className="nv" style={{ margin: 0 }}>
-            <div className="nv-bar"><button type="button" onClick={cover}>Replace</button><button type="button" onClick={() => set('cover_image', null)}>Remove</button></div>
-            <img src={meta.cover_image} alt="" />
-            <input className="ed-cap" value={meta.cover_caption || ''} placeholder="Caption, e.g. Israeli President Isaac Herzog swears in the 25th Knesset, 15 November, 2022" onChange={e => set('cover_caption', e.target.value)} />
-            <input className="ed-credit" value={meta.cover_credit || ''} placeholder="Photo credit, e.g. Kobi Gideon / Government Press Office of Israel" onChange={e => set('cover_credit', e.target.value || null)} />
-          </div>) : <button type="button" className="ed-cover-empty" onClick={cover}>Add the lead picture (required: it sits under the headline, as in the print layout)</button>}
-        </div>
         <div className="ed-body"><EditorContent editor={editor} /></div>
       </div>
 
@@ -198,7 +189,7 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
         editor?.commands.setContent(rev.content_json || rev.content_html, { emitUpdate: true });
         setMeta(m => ({ ...m, title: rev.title, subtitle: rev.subtitle })); schedule(); setPanel(null);
       }} />}
-      {panel === 'publish' && <PublishModal {...{ post, meta, set, emailCount, pushCount, emailReady, siteUrl }} leadImage={meta.cover_image || (editor?.getHTML().match(/<img[^>]*src="([^"]+)"/)?.[1] ?? null)} close={() => setPanel(null)} save={doSave}
+      {panel === 'publish' && <PublishModal {...{ post, meta, set, emailCount, pushCount, emailReady, siteUrl }} leadImage={editor?.getHTML().match(/<img[^>]*src="([^"]+)"/)?.[1] ?? null} close={() => setPanel(null)} save={doSave}
         onDone={(st, s) => { setStatus(st); setPanel(null); if (st === 'published') window.location.href = `/a/${s}`; else router.refresh(); }} />}
     </div>
   );
@@ -290,7 +281,7 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
   const emailed = !!post.email_sent_at;
   const go = async () => {
     if (!meta.title.trim()) { setMsg('Add a headline first.'); return; }
-    if (!meta.cover_image) { setMsg('Add the lead picture first. It’s part of every article’s header.'); return; }
+    if (!leadImage) { setMsg('Add the lead picture first: the first picture in the article is the lead picture.'); return; }
     if (!meta.issue_number) { setMsg('Add the issue number first (next to the section, above the headline).'); return; }
     if (!meta.social_image) { setMsg('Add a preview image first. It’s what people see when the article is shared and on the home page.'); return; }
     if (mode === 'schedule' && new Date(when).getTime() < Date.now() + 60_000) { setMsg('Pick a time in the future.'); return; }
@@ -335,7 +326,7 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
         {msg && <div className="notice" style={{ marginTop: 14 }}>{msg}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
           <button className="abtn" onClick={close}>Keep editing</button>
-          <button className="abtn primary" onClick={go} disabled={busy || uploading || !meta.social_image || !meta.cover_image || !meta.issue_number} title={!meta.cover_image ? 'Add the lead picture first' : !meta.issue_number ? 'Add the issue number first' : meta.social_image ? undefined : 'Add a preview image first'}>{busy ? 'Working…' : mode === 'now' ? 'Publish now' : 'Schedule'}</button>
+          <button className="abtn primary" onClick={go} disabled={busy || uploading || !meta.social_image || !leadImage || !meta.issue_number} title={!leadImage ? 'Add the lead picture first' : !meta.issue_number ? 'Add the issue number first' : meta.social_image ? undefined : 'Add a preview image first'}>{busy ? 'Working…' : mode === 'now' ? 'Publish now' : 'Schedule'}</button>
         </div>
       </div>
     </div>
