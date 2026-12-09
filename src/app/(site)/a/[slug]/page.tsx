@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   return {
     title: post.seo_title || post.title, description,
     alternates: { canonical: `${SITE.url}/a/${post.slug}` },
-    openGraph: { type: 'article', title: post.seo_title || post.title, description, url: `${SITE.url}/a/${post.slug}`, images: [{ url: image }], publishedTime: post.published_at, modifiedTime: post.updated_at, section: sectionName(post.section) },
+    openGraph: { type: 'article', title: post.seo_title || post.title, description, url: `${SITE.url}/a/${post.slug}`, images: [{ url: image }], publishedTime: post.published_at, modifiedTime: post.display_date ? post.published_at : post.updated_at, section: sectionName(post.section) },
     twitter: { card: 'summary_large_image', title: post.seo_title || post.title, description, images: [image] },
   };
 }
@@ -47,11 +47,11 @@ export default async function ArticlePage({ params, searchParams }: P) {
   if (user && acc.open && post.status === 'published') q(`INSERT INTO reading_history (user_id, post_id) VALUES ($1,$2) ON CONFLICT (user_id, post_id) DO UPDATE SET read_at=now()`, [user.id, post.id]).catch(() => {});
   const url = `${SITE.url}/a/${post.slug}`;
   const date = post.published_at || post.scheduled_at || post.updated_at;
-  const updated = post.published_at && new Date(post.updated_at).getTime() - new Date(post.published_at).getTime() > 6 * 3600_000 && post.source === 'editor';
+  const updated = post.published_at && new Date(post.updated_at).getTime() - new Date(post.published_at).getTime() > 6 * 3600_000 && post.source === 'editor' && !post.display_date; // a custom date is the only date readers see
 
   const jsonLd = {
     '@context': 'https://schema.org', '@type': 'NewsArticle', headline: post.title, description: post.subtitle || undefined,
-    datePublished: post.published_at, dateModified: post.updated_at, articleSection: sectionName(post.section),
+    datePublished: post.published_at, dateModified: post.display_date ? post.published_at : post.updated_at, articleSection: sectionName(post.section),
     image: [post.cover_image || post.thumb ? new URL(post.cover_image || post.thumb!, SITE.url).toString() : `${SITE.url}/brand/og-default.jpg`],
     author: { '@type': 'Organization', name: SITE.name, url: SITE.url },
     publisher: { '@type': 'Organization', name: SITE.name, logo: { '@type': 'ImageObject', url: `${SITE.url}/brand/logo.png` } },

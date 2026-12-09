@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /* ============================================================
-   Flappy Trogon. Fly the Trogon over Jerusalem, Dubai and Tehran.
+   Flapping Trogon. Fly the Trogon over Jerusalem, Dubai and Tehran.
    Everything is drawn in code (no image assets except the bird).
    ============================================================ */
 
@@ -264,7 +264,7 @@ function makeSound() {
 
 /* ============================================================ */
 type Best = Partial<Record<City, number>>;
-export function FlappyTrogon({ initialBest, shareUrl }: { initialBest: Best; shareUrl: string }) {
+export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; shareUrl: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<Mode>('menu');
   const [city, setCity] = useState<City>('jerusalem');
@@ -287,7 +287,7 @@ export function FlappyTrogon({ initialBest, shareUrl }: { initialBest: Best; sha
   const grain = useRef<HTMLCanvasElement | null>(null);
   const reduced = useRef(false);
 
-  useEffect(() => { try { const m = localStorage.getItem('flappy-muted'); if (m === '0') { setMuted(false); mutedRef.current = false; } } catch {} reduced.current = matchMedia('(prefers-reduced-motion: reduce)').matches; }, []);
+  useEffect(() => { try { const m = localStorage.getItem('games-muted'); if (m === '0') { setMuted(false); mutedRef.current = false; } } catch {} reduced.current = matchMedia('(prefers-reduced-motion: reduce)').matches; }, []);
   const play = (k: keyof ReturnType<typeof makeSound>, arg?: boolean) => { if (mutedRef.current) return; try { sound.current ??= makeSound(); (sound.current[k] as any)(arg); } catch {} };
 
   /* the bird: exactly the logo's teal silhouette */
@@ -330,7 +330,7 @@ export function FlappyTrogon({ initialBest, shareUrl }: { initialBest: Best; sha
     s.shake = reduced.current ? 0 : 14; s.flash = 0.5;
     const prev = bestRef.current[s.city] ?? 0;
     if (s.score > prev) { setBest(b => ({ ...b, [s.city]: s.score })); setNewBest(true); }
-    fetch('/api/games/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: 'flappy-trogon', level: s.city, score: s.score }) })
+    fetch('/api/games/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: 'flapping-trogon', level: s.city, score: s.score }) })
       .then(r => r.json()).then(j => { if (j.best != null) setBest(b => ({ ...b, [s.city]: Math.max(j.best, b[s.city] ?? 0) })); }).catch(() => {});
   }, []);
 
@@ -500,18 +500,18 @@ export function FlappyTrogon({ initialBest, shareUrl }: { initialBest: Best; sha
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [flap, start]);
 
-  const shareText = `I scored ${score} in Flappy Trogon over ${CITIES[city].name}${articles ? ` and grabbed ${articles} article${articles === 1 ? '' : 's'}` : ''}. Can you beat it?`;
+  const shareText = `I scored ${score} in Flapping Trogon over ${CITIES[city].name}${articles ? ` and grabbed ${articles} article${articles === 1 ? '' : 's'}` : ''}. Can you beat it?`;
   const e = encodeURIComponent;
 
   return (
     <div className="ft">
       <div className="ft-stage" onPointerDown={ev => { if ((ev.target as HTMLElement).closest('button,a')) return; ev.preventDefault(); flap(); }}>
-        <canvas ref={canvas} className="ft-canvas" tabIndex={0} aria-label={`Flappy Trogon game. ${mode === 'play' ? `Score ${score}.` : ''} Press Space or tap to flap.`} />
-        <button className="ft-mute" onClick={() => { const m = !muted; setMuted(m); mutedRef.current = m; try { localStorage.setItem('flappy-muted', m ? '1' : '0'); } catch {} }} aria-label={muted ? 'Turn sound on' : 'Mute sound'} aria-pressed={!muted}>{muted ? '🔇' : '🔊'}</button>
+        <canvas ref={canvas} className="ft-canvas" tabIndex={0} aria-label={`Flapping Trogon game. ${mode === 'play' ? `Score ${score}.` : ''} Press Space or tap to flap.`} />
+        <button className="ft-mute" onClick={() => { const m = !muted; setMuted(m); mutedRef.current = m; try { localStorage.setItem('games-muted', m ? '1' : '0'); } catch {} }} aria-label={muted ? 'Turn sound on' : 'Mute sound'} aria-pressed={!muted}>{muted ? '🔇' : '🔊'}</button>
         {mode === 'play' && articles > 0 && <div className="ft-arts" aria-hidden="true">📰 {articles}</div>}
         {mode === 'menu' && (
           <div className="ft-overlay">
-            <h2>Flappy Trogon</h2>
+            <h2>Flapping Trogon</h2>
             <p>Fly the Trogon through the city. Grab articles (+5), clear each gap (+1).</p>
             <div className="ft-cities">
               {(Object.keys(CITIES) as City[]).map(c => (

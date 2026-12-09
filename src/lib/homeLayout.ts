@@ -61,7 +61,7 @@ export const BLOCK_LABELS: Record<BlockType, { name: string; help: string; stori
   mostRead: { name: 'Most read', help: 'The most-read articles of the past two weeks.', stories: false },
   briefs: { name: 'Middle East Briefs', help: 'The latest briefs with the WhatsApp link.', stories: false },
   signup: { name: 'Sign-up box', help: 'Invites readers to sign up (hidden for signed-in readers).', stories: false },
-  games: { name: 'Games promo', help: 'A card inviting readers to play Flappy Trogon.', stories: false },
+  games: { name: 'Games promo', help: 'A card inviting readers to play Flapping Trogon.', stories: false },
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);

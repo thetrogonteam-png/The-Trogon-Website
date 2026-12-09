@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 
-export const GAMES = [{ href: '/games/flappy-trogon', name: 'Flappy Trogon', blurb: 'Fly over Jerusalem, Dubai and Tehran' }];
+import { GAMES } from '@/lib/games';
 
 /** "Games" in the section menu: opens a small list of games (on hover with a mouse, on tap on phones). */
 export function GamesMenu({ active }: { active?: boolean }) {

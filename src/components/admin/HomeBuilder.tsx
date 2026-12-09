@@ -332,7 +332,7 @@ function Inspector({ b, articles, sections, secName, onChange, onDelete, onDupli
       </>)}
       {b.type === 'button' && (<>
         {field('Text', text('label', b.label))}
-        {field('Links to', text('url', b.url, '/games/flappy-trogon'))}
+        {field('Links to', text('url', b.url, '/games/flapping-trogon'))}
         {field('Look', <select className="field" value={b.variant} onChange={e => onChange({ variant: e.target.value } as any)}><option value="solid">Teal button</option><option value="outline">Outlined button</option></select>)}
         {field('Position', <select className="field" value={b.align} onChange={e => onChange({ align: e.target.value } as any)}><option value="left">Left</option><option value="center">Centered</option></select>)}
       </>)}

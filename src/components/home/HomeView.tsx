@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { GAMES } from '@/lib/games';
 import { BriefsRail } from '@/components/BriefsRail';
 import { SignupForm } from '@/components/client';
 import { LocalTime } from '@/components/LocalTime';
@@ -100,10 +101,13 @@ function BlockView({ b, ctx }: { b: Block; ctx: Ctx }) {
       </section>
     );
     case 'games': return (
-      <Link href="/games/flappy-trogon" className="hp-games">
-        <img src="/games/flappy-card.png" alt="" />
-        <span><small>Games</small><strong>Flappy Trogon</strong>Fly over Jerusalem, Dubai and Tehran. How far can you go?</span>
-      </Link>
+      <div className="hp-games-list">
+        {GAMES.map(gm => (
+          <Link key={gm.href} href={gm.href} className="hp-games">
+            <img src={gm.img} alt="" />
+            <span><small>Games</small><strong>{gm.name}</strong>{gm.pitch}</span>
+          </Link>))}
+      </div>
     );
   }
 }

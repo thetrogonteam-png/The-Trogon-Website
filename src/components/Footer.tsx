@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { GAMES } from '@/lib/games';
 import { SECTIONS } from '@/lib/config';
 import { q } from '@/lib/db';
 import { getSettings } from '@/lib/settings';
@@ -17,7 +18,7 @@ export async function Footer() {
             <p style={{ margin: 0, maxWidth: 320 }}>Your trusted newsletter for reliable, independent analysis of Middle East geopolitics!</p>
           </div>
           <div><h3>Sections</h3><ul>{SECTIONS.map(x => <li key={x.slug}><Link href={`/s/${x.slug}`}>{x.name}</Link></li>)}<li><Link href="/archive">Archive</Link></li></ul></div>
-          <div><h3>Games</h3><ul><li><Link href="/games/flappy-trogon">Flappy Trogon</Link></li></ul>
+          <div><h3>Games</h3><ul>{GAMES.map(gm => <li key={gm.href}><Link href={gm.href}>{gm.name}</Link></li>)}</ul>
             <h3 style={{ marginTop: 18 }}>The Trogon</h3><ul>{pages.map(p => <li key={p.slug}><Link href={`/p/${p.slug}`}>{p.title}</Link></li>)}</ul></div>
           <div><h3>Follow</h3><ul>
             <li><Link href="/signup">Sign up</Link></li>

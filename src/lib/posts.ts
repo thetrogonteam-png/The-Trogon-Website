@@ -12,7 +12,7 @@ export type Post = PostTeaser & {
   content_html: string; content_json: any; cover_image: string | null; cover_caption: string | null;
   status: 'draft' | 'scheduled' | 'published'; scheduled_at: string | null; updated_at: string; created_at: string;
   seo_title: string | null; seo_description: string | null; social_image: string | null;
-  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; source_id: string | null;
+  send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; source_id: string | null; display_date: string | null;
 };
 
 const teaser = (a = '') => `${a}id, ${a}slug, ${a}title, ${a}subtitle, ${a}section, ${a}published_at, ${a}pinned, ${a}cover_caption,
@@ -25,7 +25,7 @@ let lastPromote = 0;
 export async function promoteDue(force = false) {
   if (!force && Date.now() - lastPromote < 20_000) return [];
   lastPromote = Date.now();
-  const rows = await q<{ id: number }>(`UPDATE posts SET status='published', published_at=scheduled_at, updated_at=now()
+  const rows = await q<{ id: number }>(`UPDATE posts SET status='published', posted_at=scheduled_at, published_at=CASE WHEN display_date IS NOT NULL THEN (display_date + time '12:00') AT TIME ZONE 'America/New_York' ELSE scheduled_at END, updated_at=now()
     WHERE status='scheduled' AND scheduled_at <= now() RETURNING id`);
   if (rows.length) {
     invalidateFree();
