@@ -5,7 +5,7 @@ import { allow } from '@/lib/ratelimit';
 
 // Each game: its levels and the highest score that's believable.
 const GAMES: Record<string, { levels: string[]; max: number }> = {
-  'flapping-trogon': { levels: ['jerusalem', 'dubai', 'tehran'], max: 5000 },
+  'flapping-trogon': { levels: ['jerusalem', 'cairo', 'dubai', 'tehran'], max: 5000 },
   'siege-stack': { levels: ['standard'], max: 50_000_000 },
 };
 /** Saves a finished game; keeps each account's best score per game and level. */

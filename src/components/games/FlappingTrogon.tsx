@@ -2,15 +2,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /* ============================================================
-   Flapping Trogon. Fly the Trogon over Jerusalem, Dubai and Tehran.
+   Flapping Trogon. Fly the Trogon over Jerusalem, Cairo, Dubai and Tehran.
    Everything is drawn in code (no image assets except the bird).
    ============================================================ */
 
-type City = 'jerusalem' | 'dubai' | 'tehran';
+type City = 'jerusalem' | 'cairo' | 'dubai' | 'tehran';
 type Mode = 'menu' | 'ready' | 'play' | 'over';
 const W = 480, H = 720, GROUND = 640, BIRD_X = 150;
 const CITIES: Record<City, { name: string; level: string; gap: number; speed: number; spacing: number; ramp: number }> = {
   jerusalem: { name: 'Jerusalem', level: 'Easy', gap: 205, speed: 2.5, spacing: 255, ramp: 0.004 },
+  cairo: { name: 'Cairo', level: 'Medium', gap: 194, speed: 2.7, spacing: 248, ramp: 0.005 },
   dubai: { name: 'Dubai', level: 'Medium', gap: 182, speed: 2.9, spacing: 238, ramp: 0.006 },
   tehran: { name: 'Tehran', level: 'Hard', gap: 164, speed: 3.25, spacing: 226, ramp: 0.008 },
 };
@@ -38,6 +39,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 const PAL = {
   jerusalem: { skyTop: ['#9ad6e8', '#1d2550'], skyBot: ['#d4f0f4', '#3d3b6e'], hill: ['#8fbf7a', '#2e4a45'], far: ['#e8c98f', '#5b5478'], farDark: ['#d9b77a', '#4a4466'], accent: ['#3f7fc0', '#2b3c6b'], gold: ['#f2b632', '#c9932a'], tree: ['#4f8a4a', '#20372f'], mid: ['#f7e3b5', '#6e6488'], mid2: ['#e8cf96', '#5a5174'], ground: ['#e9c98a', '#4f4867'], groundEdge: ['#d9b16e', '#3d3756'], cloud: ['#ffffff', '#4a4a7a'] },
   dubai: { skyTop: ['#6cc0ef', '#0d1640'], skyBot: ['#ffd9a0', '#26306a'], hill: ['#f4d7a1', '#3a3552'], far: ['#b9d4e8', '#2a3a6b'], farDark: ['#9cc0dc', '#22305c'], accent: ['#f6f8fb', '#5c6a92'], gold: ['#ffd166', '#e0b04a'], tree: ['#4f9a5a', '#1d3a2c'], mid: ['#7fb8e0', '#2d4378'], mid2: ['#5a9bd0', '#22356a'], ground: ['#4a4e57', '#1f222b'], groundEdge: ['#f4d7a1', '#3a3352'], cloud: ['#ffffff', '#3d4880'] },
+  cairo: { skyTop: ['#8ccbe6', '#1a1f48'], skyBot: ['#f6dcae', '#4a3a5c'], hill: ['#e8c07a', '#4d3e52'], far: ['#d9b27a', '#56486a'], farDark: ['#c99d62', '#47395a'], accent: ['#b98a4e', '#3e3150'], gold: ['#e6a93a', '#b88a2e'], tree: ['#5b8a3c', '#22352a'], mid: ['#e3c393', '#6a5878'], mid2: ['#c9a36c', '#584668'], ground: ['#d7b483', '#4a3e52'], groundEdge: ['#b8935f', '#3a3046'], cloud: ['#fff7ea', '#4a4470'] },
   tehran: { skyTop: ['#f0a868', '#22121a'], skyBot: ['#fad6a4', '#55261a'], hill: ['#cdb9a6', '#3e3034'], far: ['#a68e7c', '#3a2a2a'], farDark: ['#8f7a6a', '#2e2122'], accent: ['#f2e9da', '#5e4c4a'], gold: ['#e8a33a', '#b07a2a'], tree: ['#6b7a4a', '#2a2a20'], mid: ['#b8a796', '#4a3a36'], mid2: ['#9c8b7c', '#3a2c2a'], ground: ['#7a6b60', '#2c2321'], groundEdge: ['#5e5048', '#1e1716'], cloud: ['#8a7a74', '#3a2a2c'] },
 } as const;
 type PalKey = keyof typeof PAL.jerusalem;
@@ -79,10 +81,16 @@ function buildLayers(city: City): Layers {
         x.fillStyle = night ? '#cfd0e0' : '#ffffff'; // snow caps
         ys.forEach((y, i) => { if (y < 330) { const px = i * 60; x.beginPath(); x.moveTo(px - 20, y + 16); x.lineTo(px, y); x.lineTo(px + 20, y + 16); x.lineTo(px + 8, y + 12); x.lineTo(px, y + 18); x.lineTo(px - 8, y + 12); x.fill(); } });
       } else {
-        for (let px = 0; px <= LW; px += 40) x.lineTo(px, (city === 'dubai' ? 560 : 470) + Math.sin(px * 0.008) * 18 + Math.sin(px * 0.03) * 6);
+        for (let px = 0; px <= LW; px += 40) x.lineTo(px, (city === 'dubai' ? 560 : city === 'cairo' ? 525 : 470) + Math.sin(px * 0.008) * 18 + Math.sin(px * 0.03) * 6);
         x.lineTo(LW, GROUND); x.fill();
       }
     }, 14, 5);
+    if (city === 'cairo') sheet(f, LW, H, x => { // the Nile, with felucca sails
+      x.fillStyle = night ? '#1d2b5a' : '#5fb3c9'; x.fillRect(0, 588, LW, GROUND - 588);
+      x.fillStyle = night ? '#29407a' : '#8fd0de'; for (let px = 0; px < LW; px += 64) x.fillRect(px + 12, 600 + (px % 3) * 10, 30, 3);
+      for (let k = 0; k < 4; k++) { const bx = 60 + k * 240; x.fillStyle = night ? '#3a2e2a' : '#6b4a2c'; x.fillRect(bx - 16, 596, 34, 5);
+        x.fillStyle = night ? '#c9c6d8' : '#fffaf0'; x.beginPath(); x.moveTo(bx, 594); x.lineTo(bx, 548); x.lineTo(bx + 26, 594); x.closePath(); x.fill(); x.fillStyle = night ? '#3a2e2a' : '#6b4a2c'; x.fillRect(bx - 1, 546, 2, 50); }
+    }, 6, 2);
     if (city === 'dubai') sheet(f, LW, H, x => { x.fillStyle = night ? '#1a2a5e' : '#5cc0e0'; x.fillRect(0, 575, LW, GROUND - 575); x.fillStyle = night ? '#24387a' : '#8fd6ec'; for (let px = 0; px < LW; px += 70) x.fillRect(px + 10, 590 + (px % 3) * 12, 34, 3); }, 6, 2);
     // far skyline
     sheet(f, LW, H, x => {
@@ -127,6 +135,27 @@ function buildLayers(city: City): Layers {
           const sx = ox + 428; x.fillStyle = silver; x.beginPath(); x.moveTo(sx - 22, 580); x.lineTo(sx - 22, 400); x.quadraticCurveTo(sx + 50, 440, sx + 34, 580); x.closePath(); x.fill();
           x.fillStyle = night ? '#3e4a70' : '#c8d3df'; x.fillRect(sx - 26, 380, 5, 200); x.beginPath(); x.ellipse(sx + 18, 470, 7, 4, 0, 0, Math.PI * 2); x.fill();
           for (let i = 0; i < 5; i++) { const px = ox + 30 + i * 95 + r() * 15; x.fillStyle = night ? '#3a2e40' : '#9a7448'; x.fillRect(px - 2, 540, 4, 40); x.fillStyle = c('tree'); for (let a = 0; a < 6; a++) { x.beginPath(); x.ellipse(px + Math.cos(a * 1.05) * 11, 540 + Math.sin(a * 1.05) * 4, 13, 4, a * 1.05, 0, Math.PI * 2); x.fill(); } }
+        } else if (city === 'cairo') {
+          // the pyramids of Giza: a sunlit face and a shaded face, with stepped blocks
+          for (const [px, half, top] of [[ox + 78, 86, 382], [ox + 178, 62, 440], [ox + 236, 34, 500]] as [number, number, number][]) {
+            x.fillStyle = c('far'); x.beginPath(); x.moveTo(px - half, 590); x.lineTo(px, top); x.lineTo(px + half, 590); x.closePath(); x.fill();
+            x.fillStyle = c('accent'); x.beginPath(); x.moveTo(px, top); x.lineTo(px + half, 590); x.lineTo(px + half * 0.28, 590); x.closePath(); x.fill();
+            x.strokeStyle = night ? 'rgba(0,0,0,.18)' : 'rgba(120,80,30,.22)'; x.lineWidth = 1;
+            for (let yy = top + 14; yy < 590; yy += 12) { const k = (yy - top) / (590 - top); x.beginPath(); x.moveTo(px - half * k, yy); x.lineTo(px + half * k, yy); x.stroke(); }
+          }
+          // Cairo Tower: a slim lattice shaft with a lotus crown
+          const ct = ox + 330; x.fillStyle = c('farDark'); x.fillRect(ct - 6, 330, 12, GROUND - 330);
+          x.strokeStyle = night ? '#6e5f86' : '#e3c79a'; x.lineWidth = 1; for (let yy = 340; yy < 590; yy += 10) { x.beginPath(); x.moveTo(ct - 6, yy); x.lineTo(ct + 6, yy + 10); x.moveTo(ct + 6, yy); x.lineTo(ct - 6, yy + 10); x.stroke(); }
+          x.fillStyle = c('farDark'); x.beginPath(); x.moveTo(ct - 6, 332); x.quadraticCurveTo(ct - 20, 318, ct - 16, 300); x.lineTo(ct + 16, 300); x.quadraticCurveTo(ct + 20, 318, ct + 6, 332); x.fill(); x.fillRect(ct - 1.5, 270, 3, 32);
+          if (night) { x.fillStyle = '#ffd77a'; x.fillRect(ct - 12, 304, 24, 4); }
+          // the Citadel's Muhammad Ali Mosque: a great dome and two pencil minarets
+          const mq = ox + 424; x.fillStyle = c('mid');
+          x.fillRect(mq - 40, 520, 80, GROUND - 520); x.beginPath(); x.arc(mq, 520, 30, Math.PI, 0); x.fill();
+          for (const dx2 of [-30, 30]) { x.beginPath(); x.arc(mq + dx2, 524, 12, Math.PI, 0); x.fill(); }
+          x.fillRect(mq - 1.5, 476, 3, 16);
+          for (const dx2 of [-50, 50]) { x.fillRect(mq + dx2 - 3, 400, 6, GROUND - 400); x.beginPath(); x.moveTo(mq + dx2 - 3, 400); x.lineTo(mq + dx2, 372); x.lineTo(mq + dx2 + 3, 400); x.fill(); x.fillRect(mq + dx2 - 5, 450, 10, 3); }
+          if (night) { x.fillStyle = '#ffd77a'; for (const dx2 of [-50, 50]) x.fillRect(mq + dx2 - 4, 452, 8, 2); }
+          for (let i = 0; i < 4; i++) { const px = ox + 20 + i * 125 + r() * 20; x.fillStyle = night ? '#3a2e40' : '#9a7448'; x.fillRect(px - 2, 548, 4, 42); x.fillStyle = c('tree'); for (let a = 0; a < 6; a++) { x.beginPath(); x.ellipse(px + Math.cos(a * 1.05) * 11, 548 + Math.sin(a * 1.05) * 4, 13, 4, a * 1.05, 0, Math.PI * 2); x.fill(); } }
         } else {
           const mx = ox + 140; x.fillStyle = c('far'); // Milad Tower
           x.fillRect(mx - 5, 300, 10, GROUND - 300); x.beginPath(); x.moveTo(mx - 26, GROUND); x.lineTo(mx - 5, 520); x.lineTo(mx + 5, 520); x.lineTo(mx + 26, GROUND); x.fill();
@@ -145,8 +174,14 @@ function buildLayers(city: City): Layers {
         if (city === 'dubai') { const roof = r(); if (roof < 0.3) { x.beginPath(); x.moveTo(px, y); x.lineTo(px + bw, y - 18); x.lineTo(px + bw, y); x.fill(); } else if (roof < 0.5) { x.fillRect(px + bw / 2 - 1.5, y - 22, 3, 22); } }
         if (city === 'jerusalem') { x.fillStyle = c('mid2'); for (let i = 0; i < bw; i += 12) x.fillRect(px + i, y - 5, 7, 6); if (r() < 0.3) { x.fillStyle = c('mid'); x.beginPath(); x.arc(px + bw / 2, y, bw / 4, Math.PI, 0); x.fill(); } }
         if (city === 'dubai') { x.fillStyle = night ? '#3b5592' : '#a9d3f0'; x.fillRect(px + bw * 0.12, y, bw * 0.12, bh); }
+        if (city === 'cairo') {
+          const k = r();
+          if (k < 0.22) { x.fillStyle = c('mid2'); const mx2 = px + bw * 0.7; x.fillRect(mx2 - 4, y - 46, 8, 46); x.fillRect(mx2 - 6, y - 30, 12, 3); x.beginPath(); x.ellipse(mx2, y - 48, 5, 7, 0, 0, Math.PI * 2); x.fill(); x.fillRect(mx2 - 0.75, y - 60, 1.5, 6); } // minaret
+          else if (k < 0.42) { x.fillStyle = c('mid'); x.beginPath(); x.arc(px + bw / 2, y, bw / 3.2, Math.PI, 0); x.fill(); } // dome
+          x.fillStyle = night ? '#3a2a22' : '#8a5a32'; if (r() < 0.6) { const mw = Math.min(18, bw * 0.35), my = y + 10 + r() * Math.max(4, bh - 40); x.fillRect(px + 6, my, mw, 16); } // mashrabiya
+        }
         if (city === 'tehran' && r() < 0.35) { x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.moveTo(px + bw * 0.25, y - 1); x.lineTo(px + bw * 0.45, y + 16); x.lineTo(px + bw * 0.6, y + 6); x.lineTo(px + bw * 0.8, y - 1); x.fill(); x.globalCompositeOperation = 'source-over'; }
-        paperWindows(x, px, y, bw, bh, r, night, city === 'dubai' ? '#d8ecf8' : city === 'jerusalem' ? '#d9b97a' : '#7a6a5e', 11);
+        paperWindows(x, px, y, bw, bh, r, night, city === 'dubai' ? '#d8ecf8' : city === 'jerusalem' ? '#d9b97a' : city === 'cairo' ? '#b9895a' : '#7a6a5e', 11);
       }
     }, 12, 6);
     return [far, mid];
@@ -189,13 +224,23 @@ function drawObstacle(ctx: CanvasRenderingContext2D, city: City, o: Obstacle, ga
     const jag = city === 'tehran' && o.damaged;
     ctx.save();
     const dv = o.seed % 3; // Dubai glass: blue, gold or silver
-    const body = city === 'jerusalem' ? mix('#f6e2b4', '#7a6f8e', n) : city === 'dubai' ? mix(['#6fb4e4', '#e2b85c', '#b9d6dc'][dv], ['#2a3f78', '#6e5a2e', '#3c5470'][dv], n) : mix('#b4a596', '#4a3c38', n);
+    const body = city === 'jerusalem' ? mix('#f6e2b4', '#7a6f8e', n) : city === 'cairo' ? mix(['#e4c391', '#d8ab78', '#ead2a6'][dv], '#6a5676', n) : city === 'dubai' ? mix(['#6fb4e4', '#e2b85c', '#b9d6dc'][dv], ['#2a3f78', '#6e5a2e', '#3c5470'][dv], n) : mix('#b4a596', '#4a3c38', n);
     shadow(ctx); ctx.fillStyle = body; bodyPath(ctx, x, w, y0, y1, isTop, jag, r); ctx.fill(); noShadow(ctx);
     bodyPath(ctx, x, w, y0, y1, isTop, jag, rng(o.seed + (isTop ? 1 : 2))); ctx.clip();
     if (city === 'jerusalem') {
       ctx.fillStyle = mix('#e8cf96', '#665c7e', n); ctx.fillRect(x + w - 14, y0, 14, y1 - y0); // shaded side strip
       ctx.fillStyle = mix('#e4c991', '#5e5478', n); for (let y = y0 + 22; y < y1; y += 28) ctx.fillRect(x, y, w, 3);
       ctx.fillStyle = n > 0.5 ? '#ffd77a' : '#8a6a3a'; for (let y = isTop ? y1 - 52 : y0 + 30; isTop ? y > y0 : y < y1; y += isTop ? -46 : 46) ctx.fillRect(x + w / 2 - 4, y, 8, 16);
+    } else if (city === 'cairo') { // Mamluk-style: striped stone (ablaq), wooden mashrabiya and arched windows
+      ctx.fillStyle = mix('#c9965f', '#4e3e5c', n); for (let y = y0 + 10; y < y1; y += 22) ctx.fillRect(x, y, w, 6);
+      ctx.fillStyle = mix('#b3814e', '#45375a', n); ctx.fillRect(x + w - 10, y0, 10, y1 - y0);
+      const wood = mix('#8a5a32', '#3a2a22', n);
+      for (let y = isTop ? y1 - 70 : y0 + 26; isTop ? y > y0 : y < y1 - 30; y += isTop ? -64 : 64) {
+        ctx.fillStyle = wood; ctx.fillRect(x + 14, y, w - 28, 30);
+        ctx.strokeStyle = n > 0.5 ? '#ffcf7a' : mix('#e9cfa0', '#6a5676', n); ctx.lineWidth = 1;
+        for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.moveTo(x + 14 + k * (w - 28) / 6, y); ctx.lineTo(x + 14 + (k + 1) * (w - 28) / 6, y + 30); ctx.moveTo(x + 14 + (k + 1) * (w - 28) / 6, y); ctx.lineTo(x + 14 + k * (w - 28) / 6, y + 30); ctx.stroke(); }
+        ctx.fillStyle = n > 0.5 ? '#ffd77a' : '#6b4524'; const ay = y + (isTop ? -28 : 40); if (ay > y0 + 4 && ay < y1 - 22) { ctx.beginPath(); ctx.moveTo(x + w / 2 - 6, ay + 18); ctx.lineTo(x + w / 2 - 6, ay + 6); ctx.arc(x + w / 2, ay + 6, 6, Math.PI, 0); ctx.lineTo(x + w / 2 + 6, ay + 18); ctx.fill(); }
+      }
     } else if (city === 'dubai') {
       const light = mix(['#a8d8f4', '#f4d995', '#e2f0f3'][dv], ['#3b5596', '#8a7440', '#506a88'][dv], n), deep = mix(['#4f95c8', '#c0943a', '#8fb3bd'][dv], ['#1d2c5a', '#4e3f1e', '#2b3c54'][dv], n);
       for (let y = y0 + 6; y < y1; y += 10) { ctx.fillStyle = deep; ctx.fillRect(x, y, w, 2); } // glass floor lines
@@ -220,6 +265,14 @@ function drawObstacle(ctx: CanvasRenderingContext2D, city: City, o: Obstacle, ga
         ctx.fillStyle = mix('#e8c25a', '#a8893a', n); ctx.beginPath(); ctx.arc(x + w / 2, y0 - 12, (w - 8) / 2, Math.PI, 0); ctx.closePath(); ctx.fill();
         ctx.fillRect(x + w / 2 - 1.5, y0 - 12 - (w - 8) / 2 - 10, 3, 11);
       } else for (let i = 0; i < 4; i++) ctx.fillRect(x - 6 + i * ((w + 12) / 3.5), isTop ? y1 : y0 - 9, (w + 12) / 7, 9);
+    } else if (city === 'cairo') {
+      ctx.fillStyle = mix('#f0dcb4', '#7a6688', n); ctx.fillRect(x - 5, capY, w + 10, 14);
+      if (o.landmark && !isTop) { // a Mamluk minaret top: slimmer shaft, balcony and bulb
+        ctx.fillRect(x + w / 2 - 9, y0 - 34, 18, 34); ctx.fillRect(x + w / 2 - 14, y0 - 38, 28, 5);
+        ctx.fillRect(x + w / 2 - 6, y0 - 58, 12, 20); ctx.beginPath(); ctx.ellipse(x + w / 2, y0 - 62, 8, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = mix('#e6a93a', '#b88a2e', n); ctx.fillRect(x + w / 2 - 1, y0 - 80, 2, 10); ctx.beginPath(); ctx.arc(x + w / 2, y0 - 82, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else if (!isTop) for (let i = 0; i < 6; i++) { // leaf-shaped crenellations
+        const cx2 = x - 5 + (i + 0.5) * ((w + 10) / 6); ctx.beginPath(); ctx.moveTo(cx2 - 5, y0); ctx.lineTo(cx2 - 5, y0 - 6); ctx.quadraticCurveTo(cx2, y0 - 16, cx2 + 5, y0 - 6); ctx.lineTo(cx2 + 5, y0); ctx.fill(); }
     } else if (city === 'dubai') {
       ctx.fillStyle = mix('#eef6fb', '#4a5682', n); ctx.fillRect(x - 4, isTop ? y1 - 10 : y0, w + 8, 10);
       if (isTop) { ctx.beginPath(); ctx.ellipse(x + w / 2, y1, w / 2 + 8, 6, 0, 0, Math.PI * 2); ctx.fill(); }
@@ -357,6 +410,33 @@ function drawFlag(ctx: CanvasRenderingContext2D, x: number, t: number, night: nu
   const um = 0.5, flagLen = px - x, cx = x + 1.2 + flagLen / 2, cy = top + off(um) + fh / 2, sq = 1 - Math.min(0.35, Math.abs(slope(um)) * 0.09);
   ctx.strokeStyle = blue; ctx.lineWidth = 1.2;
   for (const rot of [0, Math.PI]) { ctx.beginPath(); for (let k = 0; k < 3; k++) { const a2 = rot - Math.PI / 2 + k * (Math.PI * 2 / 3); ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a2) * 5 * sq, cy + Math.sin(a2) * 5); } ctx.closePath(); ctx.stroke(); }
+  ctx.restore();
+}
+
+/* ---------- Cairo: market stalls along the street ---------- */
+function drawMarket(ctx: CanvasRenderingContext2D, x: number, t: number, night: number) {
+  const base = GROUND + 2, wood = mix('#7a4e2a', '#2e2230', night);
+  ctx.save(); shadow(ctx, 5, 2, 3, 'rgba(30,20,10,.35)');
+  ctx.fillStyle = wood; ctx.fillRect(x, base - 64, 4, 64); ctx.fillRect(x + 96, base - 64, 4, 64); // poles
+  // striped awning with a scalloped edge
+  const stripes = ['#c0392b', '#f3e2c0', '#e6a93a', '#f3e2c0', '#1f7a72', '#f3e2c0'];
+  for (let i = 0; i < 10; i++) { ctx.fillStyle = mix(stripes[i % stripes.length], '#2a2238', night * 0.55); ctx.beginPath(); ctx.moveTo(x - 6 + i * 11.2, base - 74); ctx.lineTo(x - 6 + (i + 1) * 11.2, base - 74); ctx.lineTo(x - 6 + (i + 1) * 11.2, base - 58); ctx.quadraticCurveTo(x - 6 + (i + 0.5) * 11.2, base - 52, x - 6 + i * 11.2, base - 58); ctx.closePath(); ctx.fill(); if (i === 0) noShadow(ctx); }
+  // table with spice cones and pots
+  shadow(ctx, 4, 1.5, 2, 'rgba(30,20,10,.3)'); ctx.fillStyle = wood; ctx.fillRect(x + 4, base - 24, 92, 6); ctx.fillRect(x + 10, base - 18, 4, 18); ctx.fillRect(x + 86, base - 18, 4, 18); noShadow(ctx);
+  const spices = ['#c0392b', '#e67e22', '#f1c40f', '#8e5a2b', '#27ae60'];
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = mix(spices[i], '#2a2238', night * 0.5); const sx = x + 14 + i * 14; ctx.beginPath(); ctx.moveTo(sx - 6, base - 24); ctx.quadraticCurveTo(sx, base - 40, sx + 6, base - 24); ctx.fill(); }
+  ctx.fillStyle = mix('#b5652f', '#3a2a2a', night); ctx.beginPath(); ctx.ellipse(x + 86, base - 30, 6, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(x + 83, base - 40, 6, 4);
+  // hanging lanterns (fanous), swaying, glowing at night
+  for (const [lx, ph] of [[x + 26, 0], [x + 70, 1.7]] as [number, number][]) {
+    const sw = Math.sin(t * 0.06 + ph) * 2.5, ly = base - 50;
+    ctx.strokeStyle = wood; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(lx, base - 58); ctx.lineTo(lx + sw, ly); ctx.stroke();
+    if (night > 0.3) { const gl = ctx.createRadialGradient(lx + sw, ly + 7, 0, lx + sw, ly + 7, 18); gl.addColorStop(0, `rgba(255,210,120,${0.55 * night})`); gl.addColorStop(1, 'rgba(255,210,120,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(lx + sw, ly + 7, 18, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = mix('#c99a3a', '#8a6a2a', night); ctx.beginPath(); ctx.moveTo(lx + sw - 5, ly + 3); ctx.lineTo(lx + sw, ly); ctx.lineTo(lx + sw + 5, ly + 3); ctx.lineTo(lx + sw + 4, ly + 12); ctx.lineTo(lx + sw, ly + 15); ctx.lineTo(lx + sw - 4, ly + 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = night > 0.3 ? '#ffe08a' : '#7fc7c0'; ctx.fillRect(lx + sw - 2.5, ly + 4, 5, 6);
+  }
+  // a rug hanging from the awning
+  ctx.fillStyle = mix('#8e2a2a', '#3a2232', night * 0.6); ctx.fillRect(x + 104, base - 66, 20, 34); ctx.strokeStyle = mix('#e6a93a', '#8a6a2a', night); ctx.lineWidth = 1.5; ctx.strokeRect(x + 107, base - 63, 14, 28);
+  ctx.fillStyle = mix('#e6a93a', '#8a6a2a', night); ctx.beginPath(); ctx.moveTo(x + 114, base - 56); ctx.lineTo(x + 119, base - 49); ctx.lineTo(x + 114, base - 42); ctx.lineTo(x + 109, base - 49); ctx.fill();
   ctx.restore();
 }
 
@@ -601,8 +681,9 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
       ctx.fillStyle = col(c, 'groundEdge', n); ctx.fillRect(-20, GROUND, W + 40, 7);
       const go = -(s.dist % 48);
       if (c === 'dubai') { ctx.fillStyle = n > 0.5 ? '#c9b26a' : '#f4d35e'; for (let x = go - 48; x < W; x += 48) ctx.fillRect(x, GROUND + 40, 26, 5); }
-      else { ctx.fillStyle = mix(c === 'jerusalem' ? '#dcb877' : '#6a5c52', c === 'jerusalem' ? '#454060' : '#231c1a', n); for (let x = go - 48; x < W + 48; x += 48) { ctx.fillRect(x + 4, GROUND + 16, 40, 22); ctx.fillRect(x + 28, GROUND + 46, 40, 22); } }
+      else { ctx.fillStyle = mix(c === 'jerusalem' ? '#dcb877' : c === 'cairo' ? '#c49c68' : '#6a5c52', c === 'jerusalem' ? '#454060' : c === 'cairo' ? '#3e3448' : '#231c1a', n); for (let x = go - 48; x < W + 48; x += 48) { ctx.fillRect(x + 4, GROUND + 16, 40, 22); ctx.fillRect(x + 28, GROUND + 46, 40, 22); } }
       if (c === 'dubai') for (const lane of [0, 1]) for (const car of s.cars) if (car.lane === lane) drawCar(ctx, car, s.t, n);
+      if (c === 'cairo') { const fo = -(s.dist % 300); for (let x = fo - 300; x < W + 120; x += 300) drawMarket(ctx, x + 40, s.t, n); }
       if (c === 'jerusalem') { const fo = -(s.dist % 240); for (let x = fo - 240; x < W + 60; x += 240) drawFlag(ctx, x + 90, s.t, n); }
       if (c === 'tehran') { ctx.fillStyle = n > 0.5 ? '#141010' : '#3a302c'; const r = rng(11); for (let i = 0; i < 12; i++) { const x = ((r() * W * 2 - s.dist) % (W + 40) + W + 40) % (W + 40) - 20; ctx.beginPath(); ctx.moveTo(x, GROUND + 12 + r() * 50); ctx.lineTo(x + 8 + r() * 8, GROUND + 6 + r() * 50); ctx.lineTo(x + 14, GROUND + 16 + r() * 50); ctx.fill(); } }
       // sparks & debris (little paper bits)

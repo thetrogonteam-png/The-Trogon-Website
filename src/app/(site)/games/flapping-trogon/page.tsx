@@ -6,7 +6,7 @@ import { q } from '@/lib/db';
 import { SITE } from '@/lib/config';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Flapping Trogon', description: 'Fly the Trogon over Jerusalem, Dubai and Tehran. A game from The Trogon.', openGraph: { images: [{ url: '/games/flapping-card.png' }] } };
+export const metadata = { title: 'Flapping Trogon', description: 'Fly the Trogon over Jerusalem, Cairo, Dubai and Tehran. A game from The Trogon.', openGraph: { images: [{ url: '/games/flapping-card.png' }] } };
 
 export default async function FlappingPage() {
   const user = await currentUser();
@@ -14,7 +14,7 @@ export default async function FlappingPage() {
   return (<>
     <Header active="games" />
     <main id="main" className="wrap ft-page">
-      <div className="ft-head"><p className="kicker">Games</p><h1>Flapping Trogon</h1><p>Fly over Jerusalem, Dubai and Tehran. Clear the gaps, grab the articles, and set a personal best in each city.</p></div>
+      <div className="ft-head"><p className="kicker">Games</p><h1>Flapping Trogon</h1><p>Fly over Jerusalem, Cairo, Dubai and Tehran. Clear the gaps, grab the articles, and set a personal best in each city.</p></div>
       {user ? <FlappingTrogon initialBest={best} shareUrl={`${SITE.url}/games/flapping-trogon`} /> : (
         <div className="ft-locked">
           <img src="/games/flapping-card.png" alt="Flapping Trogon: the Trogon bird flying between buildings" />
