@@ -541,6 +541,8 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
     if (s.mode !== 'play') return;
     s.vy = FLAP; s.flapT = 10; play('flap');
   }, []);
+  /** Hovering a city button shows that city behind the menu. */
+  const preview = (c: City) => { const s = g.current; if (s.mode !== 'menu') return; layers.current[c] ??= buildLayers(c); s.city = c; s.cars = []; };
   const start = useCallback((c: City) => { setCity(c); reset(c); g.current.mode = 'ready'; setMode('ready'); canvas.current?.focus(); }, [reset]);
 
   const gameOver = useCallback(async () => {
@@ -560,6 +562,9 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
     const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr;
     let raf = 0, last = performance.now();
     layers.current.jerusalem ??= buildLayers('jerusalem');
+    // draw the other cities' backgrounds in spare moments, so hovering a city button switches instantly
+    const idle = (cb: () => void) => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 200));
+    (Object.keys(CITIES) as City[]).forEach((c, i) => setTimeout(() => idle(() => { layers.current[c] ??= buildLayers(c); }), 300 + i * 250));
     const loop = (now: number) => {
       const dt = Math.max(0, Math.min(2.5, (now - last) / 16.667)); last = now;
       const s = g.current; s.t += dt;
@@ -747,9 +752,9 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
           <div className="ft-overlay">
             <h2>Flapping Trogon</h2>
             <p>Fly the Trogon through the city. Grab articles (+5), clear each gap (+1).</p>
-            <div className="ft-cities">
+            <div className="ft-cities" onMouseLeave={() => { if (g.current.mode === 'menu') g.current.city = city; }}>
               {(Object.keys(CITIES) as City[]).map(c => (
-                <button key={c} className={`ft-city ft-${c}`} onClick={() => start(c)}>
+                <button key={c} className={`ft-city ft-${c}`} onClick={() => start(c)} onMouseEnter={() => preview(c)} onFocus={() => preview(c)}>
                   <strong>{CITIES[c].name}</strong><span>{CITIES[c].level}</span><small>Your best: {best[c] ?? 0}</small>
                 </button>))}
             </div>
