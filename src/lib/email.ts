@@ -46,7 +46,7 @@ export function emailLayout(inner: string, footer = '') {
 export function loginEmail(link: string, purpose: 'login' | 'reset' | 'welcome') {
   const title = purpose === 'reset' ? 'Set your password' : purpose === 'welcome' ? 'Welcome to The Trogon' : 'Sign in to The Trogon';
   const lead = purpose === 'reset' ? 'Use the button below to choose a new password. The link expires in an hour.'
-    : purpose === 'welcome' ? 'Welcome to The Trogon. You can now read the full archive, and new articles will arrive in this inbox. Confirm your email address to join the conversation in the comments.'
+    : purpose === 'welcome' ? 'Welcome to The Trogon. You can now read the full archive, and new articles will arrive in this inbox. Please confirm your email address.'
     : 'Use the button below to sign in. The link expires in 30 minutes and works once.';
   const cta = purpose === 'reset' ? 'Choose a password' : purpose === 'welcome' ? 'Confirm my email' : 'Sign in';
   return {

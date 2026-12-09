@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { Story } from '@/components/Story';
-import { Comments } from '@/components/Comments';
 import { standingHtml } from '@/lib/standing';
 import { getSettings } from '@/lib/settings';
 import { SaveButton, ShareBar, TextSize, Tracker, SignupForm, DownloadPdf } from '@/components/client';
@@ -112,7 +111,6 @@ export default async function ArticlePage({ params, searchParams }: P) {
         {acc.open && <><hr className="tr-rule end" /><DownloadPdf /><div className="article-foot"><ShareBar url={url} title={post.title} /></div></>}
       </article>
 
-      {post.status === 'published' && <Comments postId={post.id} user={user} next={`/a/${post.slug}`} />}
 
       {rel.length > 0 && (
         <section className="band" aria-labelledby="rel-h" style={{ borderTop: '1px solid var(--rule-strong)', borderBottom: 0 }}>

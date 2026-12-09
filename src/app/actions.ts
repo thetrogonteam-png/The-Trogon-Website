@@ -32,7 +32,7 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
     `INSERT INTO users (email, name, password_hash, unsubscribe_token, source, email_pref) VALUES ($1,$2,$3,$4,'signup','all') RETURNING id`,
     [email, name, await hashPassword(password), randomToken(18)]);
   await createSession(user!.id);
-  // Welcome email with a confirmation link (confirming unlocks commenting).
+  // Welcome email with a link that confirms the address.
   const token = await createLoginToken(email, 'login', next);
   sendOne({ to: email, ...loginEmail(`${SITE.url}/auth/verify?t=${token}`, 'welcome') }).catch(() => {});
   redirect(next === '/' ? '/welcome' : `${next}${next.includes('?') ? '&' : '?'}welcome=1`);
@@ -126,32 +126,3 @@ export async function toggleFollow(section: string) {
   return { following: !del.length };
 }
 
-/* ---------- Comments (account required, appear instantly) ---------- */
-export async function addComment(_: FormState, fd: FormData): Promise<FormState> {
-  const u = await currentUser(); if (!u) return { error: 'Sign in to comment.' };
-  const v = await one<{ email_verified_at: string | null }>(`SELECT email_verified_at FROM users WHERE id=$1`, [u.id]);
-  if (!v?.email_verified_at && u.role !== 'admin') return { error: 'Confirm your email first: click the link in the welcome email we sent you.' };
-  const postId = Number(fd.get('post_id'));
-  const parentId = Number(fd.get('parent_id')) || null;
-  const body = String(fd.get('body') || '').trim().replace(/\n{3,}/g, '\n\n');
-  if (body.length < 2) return { error: 'Write something first.' };
-  if (body.length > 4000) return { error: 'Comments are limited to 4,000 characters.' };
-  if (!allow(`c:${u.id}`, 6, 10 * 60_000)) return { error: 'You’re commenting too fast. Wait a few minutes.' };
-  if ((body.match(/https?:\/\//g) || []).length > 2) return { error: 'Comments can include at most two links.' };
-  const post = await one<{ slug: string }>(`SELECT slug FROM posts WHERE id=$1 AND status='published'`, [postId]);
-  if (!post) return { error: 'Article not found.' };
-  if (parentId) {
-    const parent = await one(`SELECT 1 FROM comments WHERE id=$1 AND post_id=$2 AND parent_id IS NULL`, [parentId, postId]);
-    if (!parent) return { error: 'You can only reply to top-level comments.' };
-  }
-  await q(`INSERT INTO comments (post_id, user_id, parent_id, body) VALUES ($1,$2,$3,$4)`, [postId, u.id, parentId, body]);
-  revalidatePath(`/a/${post.slug}`);
-  return { ok: true };
-}
-export async function deleteComment(id: number) {
-  const u = await currentUser(); if (!u) return;
-  const c = await one<{ slug: string }>(
-    `UPDATE comments c SET deleted_at=now() FROM posts p WHERE c.id=$1 AND p.id=c.post_id AND (c.user_id=$2 OR $3) RETURNING p.slug`,
-    [id, u.id, u.role === 'admin']);
-  if (c) revalidatePath(`/a/${c.slug}`);
-}

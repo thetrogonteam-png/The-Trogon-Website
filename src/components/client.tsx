@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useState, useTransition } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { signUp, toggleSave, toggleFollow, addComment, deleteComment, type FormState } from '@/app/actions';
+import { signUp, toggleSave, toggleFollow, type FormState } from '@/app/actions';
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(false);
@@ -139,34 +139,6 @@ export function SignupForm({ next, compact, withName }: { next: string; compact?
   );
 }
 
-export function CommentForm({ postId, parentId, onDone, autoFocus }: { postId: number; parentId?: number; onDone?: () => void; autoFocus?: boolean }) {
-  const [state, action] = useActionState<FormState, FormData>(addComment, undefined);
-  const [key, setKey] = useState(0);
-  useEffect(() => { if (state?.ok) { setKey(k => k + 1); onDone?.(); } }, [state, onDone]);
-  return (
-    <form action={action} key={key} style={{ margin: '0 0 16px' }}>
-      <input type="hidden" name="post_id" value={postId} />
-      {parentId && <input type="hidden" name="parent_id" value={parentId} />}
-      {state?.error && <div className="notice err" role="alert">{state.error}</div>}
-      <label className="sr-only" htmlFor={`c-${parentId || 0}`}>Your comment</label>
-      <textarea id={`c-${parentId || 0}`} className="field" name="body" required maxLength={4000} placeholder={parentId ? 'Write a reply…' : 'Share your thoughts…'} autoFocus={autoFocus} />
-      <div style={{ marginTop: 8, display: 'flex', gap: 8 }}><Submit className="btn small">{parentId ? 'Reply' : 'Post comment'}</Submit>
-        {onDone && parentId && <button type="button" className="btn ghost small" onClick={onDone}>Cancel</button>}</div>
-    </form>
-  );
-}
-
-export function CommentActions({ id, postId, canReply, canDelete }: { id: number; postId: number; canReply: boolean; canDelete: boolean }) {
-  const [replying, setReplying] = useState(false);
-  const [pending, start] = useTransition();
-  return (<>
-    <div className="comment-actions">
-      {canReply && <button onClick={() => setReplying(r => !r)}>Reply</button>}
-      {canDelete && <button disabled={pending} onClick={() => { if (confirm('Delete this comment?')) start(() => deleteComment(id)); }}>Delete</button>}
-    </div>
-    {replying && <div style={{ marginTop: 10 }}><CommentForm postId={postId} parentId={id} autoFocus onDone={() => setReplying(false)} /></div>}
-  </>);
-}
 
 /* ---------- PWA + push ---------- */
 export function PwaRegister() {

@@ -20,7 +20,7 @@ export const DEFAULT_PAGES = [
 <p>This policy explains what information The Trogon ("we") collects when you use thetrogon.com, and what we do with it. The short version: we collect as little as we can, we never sell your data, and you can delete your account at any time.</p>
 <h2>What we collect</h2>
 <ul><li><p><strong>Account information.</strong> When you sign up, we store your email address and, if you provide them, your name and a securely hashed password.</p></li>
-<li><p><strong>Your activity on the site, when signed in.</strong> Articles you save, sections you follow, your reading history and comments you post. This powers features you use; it is not shared.</p></li>
+<li><p><strong>Your activity on the site, when signed in.</strong> Articles you save, sections you follow and your reading history. This powers features you use; it is not shared.</p></li>
 <li><p><strong>Anonymous usage statistics.</strong> We count page views and how far articles are read. We do not store IP addresses; visitors are counted using a hash that changes every day and cannot be used to identify you.</p></li>
 <li><p><strong>Push notification tokens,</strong> if you turn on notifications in your browser.</p></li></ul>
 <h2>Cookies</h2>
@@ -30,7 +30,7 @@ export const DEFAULT_PAGES = [
 <h2>Emails</h2>
 <p>People with accounts receive new articles by email. Every email includes a one-click link to stop them, and you can change your email preferences from your account page at any time.</p>
 <h2>Your choices</h2>
-<p>You can view and change your information, export it, or delete your account from your account page. Deleting your account removes your email address, saved articles, history and comments.</p>
+<p>You can view and change your information, export it, or delete your account from your account page. Deleting your account removes your email address, saved articles and history.</p>
 <h2>Contact</h2>
 <p>Questions about privacy: <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>`,
   },
@@ -41,8 +41,6 @@ export const DEFAULT_PAGES = [
 <p>Articles, images, briefs and other material on The Trogon are protected by copyright. You may read them, share links to them and quote short excerpts with attribution and a link. You may not republish full articles, or use them commercially, without written permission.</p>
 <h2>Your account</h2>
 <p>You are responsible for keeping your sign-in details secure. We may suspend accounts that abuse the site, other readers or these terms.</p>
-<h2>Comments</h2>
-<p>Comments must be civil and on topic. We remove comments that are abusive, hateful, spam, or that threaten or harass anyone, and may ban accounts that post them. You keep ownership of your comments but give us permission to display them on the site.</p>
 <h2>No professional advice</h2>
 <p>Our analysis is for general information. It is not legal, financial or security advice.</p>
 <h2>Changes</h2>

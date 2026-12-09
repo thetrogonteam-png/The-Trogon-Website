@@ -45,7 +45,7 @@ export async function setBanned(userId: number, banned: boolean) {
   await guard();
   await q(`UPDATE users SET banned=$2 WHERE id=$1 AND role<>'admin'`, [userId, banned]);
   if (banned) await q(`DELETE FROM sessions WHERE user_id=$1`, [userId]);
-  revalidatePath('/admin/subscribers'); revalidatePath('/admin/comments');
+  revalidatePath('/admin/subscribers');
 }
 export async function setComp(userId: number, comp: boolean) {
   await guard();
@@ -72,12 +72,6 @@ export async function deleteImportedSubscribers() {
   redirect('/admin/subscribers');
 }
 
-/* Comments */
-export async function adminDeleteComment(id: number) {
-  await guard();
-  await q(`UPDATE comments SET deleted_at=now() WHERE id=$1`, [id]);
-  revalidatePath('/admin/comments');
-}
 
 /* Briefs */
 export async function saveBrief(fd: FormData) {

@@ -17,7 +17,7 @@ export default async function PostStatsPage({ params }: { params: Promise<{ id: 
       <div className="tile"><div className="v">{s!.views.toLocaleString()}</div><div className="l">Views</div></div>
       <div className="tile"><div className="v">{pct(s!.reads, s!.views)}%</div><div className="l">Read to the end</div><div className="d">{s!.reads.toLocaleString()} reads</div></div>
       <div className="tile"><div className="v">{s!.emailed.toLocaleString()}</div><div className="l">Emailed to</div></div>
-      <div className="tile"><div className="v">{s!.comments}</div><div className="l">Comments</div><div className="d">{s!.saves} saves</div></div>
+      <div className="tile"><div className="v">{s!.saves}</div><div className="l">Saves</div><div className="d">readers saved it</div></div>
     </div>
     <div className="panel"><h2>Views, last 30 days</h2><AreaChart data={views.map(v => ({ day: v.day, v: v.views }))} label="Views per day" unit="views" /></div>
     <div className="panel"><h2>Traffic sources</h2>

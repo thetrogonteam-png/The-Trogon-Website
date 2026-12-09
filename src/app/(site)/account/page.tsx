@@ -35,7 +35,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     {u.role !== 'admin' && (
       <details className="card">
         <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Delete my account</summary>
-        <p>This permanently deletes your account, saved articles, history and comments. Type your email to confirm.</p>
+        <p>This permanently deletes your account, saved articles and reading history. Type your email to confirm.</p>
         {sp.delete === 'mismatch' && <div className="notice err">The email you typed didn’t match.</div>}
         <form action={deleteAccount} style={{ display: 'flex', gap: 8 }}><input className="field" name="confirm" placeholder={u.email} /><button className="btn" style={{ background: 'var(--danger)', borderColor: 'var(--danger)' }}>Delete</button></form>
       </details>

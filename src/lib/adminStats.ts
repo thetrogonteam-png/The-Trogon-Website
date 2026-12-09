@@ -31,11 +31,10 @@ export async function referrers(days = 30, postId?: number) {
     WHERE kind='view' AND day > CURRENT_DATE - $1::int ${postId ? 'AND post_id=$2' : ''} GROUP BY 1 ORDER BY n DESC LIMIT 10`, postId ? [days, postId] : [days]);
 }
 export async function postStats(postId: number) {
-  return one<{ views: number; visitors: number; reads: number; comments: number; saves: number; emailed: number; email_sent_at: string | null }>(`SELECT
+  return one<{ views: number; visitors: number; reads: number; saves: number; emailed: number; email_sent_at: string | null }>(`SELECT
     (SELECT count(*)::int FROM events WHERE post_id=$1 AND kind='view') views,
     (SELECT count(DISTINCT visitor)::int FROM events WHERE post_id=$1 AND kind='view') visitors,
     (SELECT count(*)::int FROM events WHERE post_id=$1 AND kind='read') reads,
-    (SELECT count(*)::int FROM comments WHERE post_id=$1 AND deleted_at IS NULL) comments,
     (SELECT count(*)::int FROM saves WHERE post_id=$1) saves,
     (SELECT COALESCE(sum(sent),0)::int FROM email_sends WHERE post_id=$1) emailed,
     (SELECT email_sent_at FROM posts WHERE id=$1) email_sent_at`, [postId]);
