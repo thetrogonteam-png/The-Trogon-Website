@@ -16,7 +16,7 @@ export function PostRowActions({ id, slug, status, pinned }: { id: number; slug:
           {status === 'published' && <Link className="abtn ghost" href={`/admin/stats/${id}`}>Stats</Link>}
           <button className="abtn ghost" disabled={pending} onClick={() => start(() => duplicatePost(id))}>Duplicate</button>
           {status === 'published' && <button className="abtn ghost" disabled={pending} onClick={() => confirm('Unpublish this article? It goes back to drafts and disappears from the site.') && start(() => unpublishPost(id))}>Unpublish</button>}
-          <button className="abtn ghost danger" disabled={pending} onClick={() => confirm('Delete this post permanently? Comments and stats for it are deleted too.') && start(() => deletePost(id))}>Delete</button>
+          <button className="abtn ghost danger" disabled={pending} onClick={() => (status === 'draft' || confirm('Delete this post permanently? Comments and stats for it are deleted too.')) && start(() => deletePost(id))}>Delete</button>
         </div>
       </details>
     </div>

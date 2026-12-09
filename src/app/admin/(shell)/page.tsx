@@ -12,7 +12,7 @@ export default async function AdminHome() {
   const [o, series, subsSeries, top, drafts, recentSubs, briefKey] = await Promise.all([
     overview(30), dailyViews(30), dailySubs(30), topPosts(30, 5),
     q<{ id: number; title: string; status: string; updated_at: string; scheduled_at: string | null }>(`SELECT id, title, status, updated_at, scheduled_at FROM posts WHERE status<>'published' ORDER BY updated_at DESC LIMIT 5`),
-    q<{ email: string; created_at: string }>(`SELECT email, created_at FROM users WHERE role='reader' ORDER BY created_at DESC LIMIT 6`),
+    q<{ email: string; created_at: string }>(`SELECT email, created_at FROM users WHERE role IN ('reader','admin') ORDER BY created_at DESC LIMIT 6`),
     briefApiKey(),
   ]);
   const setup = [

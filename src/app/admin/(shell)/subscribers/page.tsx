@@ -4,7 +4,7 @@ import { q, one } from '@/lib/db';
 import { SubscriberActions } from '@/components/admin/SubscriberActions';
 import { deleteImportedSubscribers } from '@/app/admin/actions';
 
-type U = { id: number; email: string; name: string | null; plan: string; email_pref: string; banned: boolean; source: string; created_at: string; last_seen_at: string | null; email_verified_at: string | null };
+type U = { id: number; role: string; email: string; name: string | null; plan: string; email_pref: string; banned: boolean; source: string; created_at: string; last_seen_at: string | null; email_verified_at: string | null };
 const PER = 50;
 export default async function Subscribers({ searchParams }: { searchParams: Promise<{ q?: string; f?: string; page?: string; added?: string }> }) {
   const sp = await searchParams;
@@ -12,13 +12,13 @@ export default async function Subscribers({ searchParams }: { searchParams: Prom
   const page = Math.max(1, Number(sp.page) || 1);
   const filters: Record<string, string> = { all: '', active: `AND email_pref<>'none' AND NOT banned`, 'emails paused': `AND email_pref='none'`, banned: 'AND banned' };
   const f = sp.f && sp.f in filters ? sp.f : 'all';
-  const where = `role='reader' ${filters[f]} ${term ? `AND (email ILIKE $1 OR name ILIKE $1)` : ''}`;
+  const where = `role IN ('reader','admin') ${filters[f]} ${term ? `AND (email ILIKE $1 OR name ILIKE $1)` : ''}`;
   const params = term ? [`%${term}%`] : [];
   const imported = (await one<{ n: number }>(`SELECT count(*)::int n FROM users WHERE source='substack'`))!.n;
   const [rows, total, stats] = await Promise.all([
-    q<U>(`SELECT id, email, name, plan, email_pref, banned, source, created_at, last_seen_at, email_verified_at FROM users WHERE ${where} ORDER BY created_at DESC LIMIT ${PER} OFFSET ${(page - 1) * PER}`, params),
+    q<U>(`SELECT id, role, email, name, plan, email_pref, banned, source, created_at, last_seen_at, email_verified_at FROM users WHERE ${where} ORDER BY created_at DESC LIMIT ${PER} OFFSET ${(page - 1) * PER}`, params),
     one<{ n: number }>(`SELECT count(*)::int n FROM users WHERE ${where}`, params),
-    one<{ all: number; emailable: number; week: number }>(`SELECT count(*)::int "all", count(*) FILTER (WHERE email_pref<>'none' AND NOT banned)::int emailable, count(*) FILTER (WHERE created_at > now() - interval '7 days')::int week FROM users WHERE role='reader'`),
+    one<{ all: number; emailable: number; week: number }>(`SELECT count(*)::int "all", count(*) FILTER (WHERE email_pref<>'none' AND NOT banned)::int emailable, count(*) FILTER (WHERE created_at > now() - interval '7 days')::int week FROM users WHERE role IN ('reader','admin')`),
   ]);
   const qs = (p: Record<string, string | number>) => '?' + new URLSearchParams({ ...(term ? { q: term } : {}), f, ...p } as any).toString();
   return (<>
@@ -34,12 +34,12 @@ export default async function Subscribers({ searchParams }: { searchParams: Prom
       <table className="data"><thead><tr><th>Email</th><th>Joined</th><th>Email</th><th>Source</th><th></th></tr></thead>
         <tbody>{rows.map(u => (
           <tr key={u.id}>
-            <td><strong>{u.email}</strong>{u.name && <div className="help" style={{ margin: 0 }}>{u.name}</div>}
+            <td><strong>{u.email}</strong>{u.role === 'admin' && <span className="pill lead" style={{ marginLeft: 6 }}>You (editor)</span>}{u.name && <div className="help" style={{ margin: 0 }}>{u.name}</div>}
               <div style={{ display: 'flex', gap: 4, marginTop: 3 }}>{u.banned && <span className="pill">Banned</span>}{u.plan === 'comp' && <span className="pill lead">Comp</span>}{u.plan === 'paid' && <span className="pill pub">Paid</span>}{!u.email_verified_at && u.source === 'signup' && <span className="pill">Unconfirmed</span>}</div></td>
             <td><LocalTime iso={u.created_at} f="day" /></td>
             <td>{u.email_pref === 'none' ? 'Paused' : u.email_pref === 'following' ? 'Followed sections' : 'All articles'}</td>
             <td style={{ textTransform: 'capitalize' }}>{u.source === 'signup' ? 'Signed up' : u.source}</td>
-            <td><SubscriberActions id={u.id} banned={u.banned} comp={u.plan === 'comp'} /></td>
+            <td>{u.role !== 'admin' && <SubscriberActions id={u.id} banned={u.banned} comp={u.plan === 'comp'} />}</td>
           </tr>))}</tbody></table>
       {!rows.length && <div className="empty-state"><h3>No subscribers match</h3></div>}
     </div>

@@ -15,8 +15,11 @@ export type Post = PostTeaser & {
   send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; source_id: string | null; display_date: string | null;
 };
 
-const teaser = (a = '') => `${a}id, ${a}slug, ${a}title, ${a}subtitle, ${a}section, ${a}published_at, ${a}pinned, ${a}cover_caption,
-  COALESCE(${a}cover_image, substring(${a}content_html from '<img[^>]*src="([^"]+)"')) AS thumb,
+// The thumbnail is the preview image chosen when publishing, else the lead image, else the first picture.
+// The lead image's caption only goes with it when the thumbnail is that same image.
+const teaser = (a = '') => `${a}id, ${a}slug, ${a}title, ${a}subtitle, ${a}section, ${a}published_at, ${a}pinned,
+  CASE WHEN ${a}social_image IS NULL OR ${a}social_image = ${a}cover_image THEN ${a}cover_caption END AS cover_caption,
+  COALESCE(${a}social_image, ${a}cover_image, substring(${a}content_html from '<img[^>]*src="([^"]+)"')) AS thumb,
   left(${a}content_html, 1500) AS head`;
 const TEASER = teaser();
 
@@ -51,7 +54,7 @@ export async function lead() {
 }
 export async function bySlug(slug: string) {
   await promoteDue();
-  return one<Post>(`SELECT *, COALESCE(cover_image, substring(content_html from '<img[^>]*src="([^"]+)"')) AS thumb, '' AS head FROM posts WHERE slug=$1`, [slug]);
+  return one<Post>(`SELECT *, COALESCE(social_image, cover_image, substring(content_html from '<img[^>]*src="([^"]+)"')) AS thumb, '' AS head FROM posts WHERE slug=$1`, [slug]);
 }
 export async function related(p: { id: number; section: string }, n = 4) {
   return q<PostTeaser>(`SELECT ${TEASER} FROM posts WHERE status='published' AND id<>$1

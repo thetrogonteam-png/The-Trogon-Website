@@ -10,9 +10,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!(await adminOrNull())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const id = Number((await params).id);
   const b = await req.json();
-  const p = await one<{ title: string; status: string; content_html: string }>(`SELECT title, status, content_html FROM posts WHERE id=$1`, [id]);
+  const p = await one<{ title: string; status: string; content_html: string; social_image: string | null }>(`SELECT title, status, content_html, social_image FROM posts WHERE id=$1`, [id]);
   if (!p) return NextResponse.json({ error: 'Post not found' }, { status: 404 });
   if (!p.title.trim()) return NextResponse.json({ error: 'Add a headline before publishing.' }, { status: 400 });
+  if (!p.social_image) return NextResponse.json({ error: 'Add a preview image before publishing.' }, { status: 400 });
   if (!p.content_html.replace(/<[^>]+>/g, '').trim() && !/<(img|div)/.test(p.content_html)) return NextResponse.json({ error: 'The article is empty.' }, { status: 400 });
   const dd = (await one<{ d: string | null }>(`SELECT to_char(display_date,'YYYY-MM-DD') AS d FROM posts WHERE id=$1`, [id]))?.d ?? null;
   const quiet = isBackdated(dd); // backdated articles never email or push

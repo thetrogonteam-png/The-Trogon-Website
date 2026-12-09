@@ -216,3 +216,14 @@
 .hb-phone-frame > div { position: relative; }
 .hb-phone-acts { position: absolute; bottom: 6px; right: 6px; display: flex; gap: 2px; }
 @media (max-width: 1000px) { .hb-body { grid-template-columns: 1fr; } .hb-inspector { position: static; max-height: none; border-left: 0; border-top: 1px solid var(--a-line); } }
+
+/* publish window: share preview */
+.pub-preview { border: 1px solid var(--a-line); border-radius: 10px; padding: 12px; margin-bottom: 14px; }
+.pub-preview .lbl { margin-bottom: 8px; }
+.share-card { border: 1px solid var(--a-line); border-radius: 8px; overflow: hidden; background: var(--paper); }
+.share-card img, .share-empty { display: block; width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; }
+.share-empty { display: grid; place-items: center; background: repeating-linear-gradient(45deg, #f2efe8, #f2efe8 10px, #ebe7de 10px, #ebe7de 20px); color: #8a857a; font: 600 13px var(--head); }
+.share-text { padding: 9px 12px 11px; display: grid; gap: 2px; }
+.share-text small { color: #8a857a; font: 12px var(--head); text-transform: lowercase; }
+.share-text strong { font: 700 15px/1.3 var(--head); }
+.share-text span { color: #5d6464; font: 13px/1.4 var(--body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

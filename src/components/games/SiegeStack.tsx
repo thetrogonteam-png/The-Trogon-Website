@@ -7,16 +7,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
    fall back (the next wave is faster); miss it and they overrun the fort. You also lose if the blocks reach the top.
    Paper cut-out style to match Flapping Trogon. Drawn on a 480x760 logical canvas. */
 
-type Level = 'easy' | 'medium' | 'hard';
+type Level = 'standard'; // one setting: 7 colours
 type Mode = 'menu' | 'ready' | 'play' | 'paused' | 'over';
 const W = 480, H = 760;
 const COLS = 10, ROWS = 20, HIDDEN = 2, CELL = 28;
 const BX = 20, BY = 172; // board top-left (visible area)
 const PX = 318, PW = 146; // side panel
 const LEVELS: Record<Level, { name: string; tag: string; colors: number; gravity: number; target: number; step: number }> = {
-  easy: { name: 'Easy', tag: '3 colours', colors: 3, gravity: 900, target: 300, step: 150 },
-  medium: { name: 'Medium', tag: '5 colours', colors: 5, gravity: 700, target: 400, step: 200 },
-  hard: { name: 'Hard', tag: '7 colours', colors: 7, gravity: 520, target: 500, step: 250 },
+  standard: { name: 'Siege', tag: '7 colours', colors: 7, gravity: 900, target: 300, step: 150 },
 };
 const waveSeconds = (wave: number) => Math.max(40, 90 - 10 * (wave - 1));
 // Paper block colours; each also carries a small mark so colours can be told apart without colour vision.
@@ -286,7 +284,7 @@ type Best = Partial<Record<Level, number>>;
 export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; shareUrl: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<Mode>('menu');
-  const [level, setLevel] = useState<Level>('easy');
+  const [level, setLevel] = useState<Level>('standard');
   const [result, setResult] = useState({ score: 0, waves: 0, lines: 0, why: '' });
   const [best, setBest] = useState<Best>(initialBest);
   const bestRef = useRef(best); bestRef.current = best;
@@ -298,7 +296,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
   const art = useRef<{ scene: HTMLCanvasElement[]; blocks: HTMLCanvasElement[][]; grain: HTMLCanvasElement; mil: MilSprites } | null>(null);
   const reduced = useRef(false);
   const g = useRef({
-    mode: 'menu' as Mode, level: 'easy' as Level, board: [] as number[][], cur: null as Piece | null, queue: [] as Next[], bag: [] as Key[],
+    mode: 'menu' as Mode, level: 'standard' as Level, board: [] as number[][], cur: null as Piece | null, queue: [] as Next[], bag: [] as Key[],
     hold: null as Next | null, canHold: true, drop: 0, lockT: 0, resets: 0, soft: false,
     wave: 1, waveT: 0, waveTotal: 1, score: 0, wavePts: 0, lines: 0, held: 0, attack: -1, attackLeft: 0, attackNext: 0,
     clearing: null as null | { rows: number[]; rocket: boolean[]; t: number; dur: number },
@@ -555,7 +553,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       ctx.font = '700 11.5px Merriweather, Georgia, serif'; ctx.fillStyle = mute;
       ctx.fillText(`Lines ${s.lines}`, PX + 12, c4[0] + 80); ctx.fillText(`Waves cleared ${s.held}`, PX + 12, c4[0] + 100);
       ctx.fillText(`Best ${(bestRef.current[s.level] ?? 0).toLocaleString()}`, PX + 12, c4[0] + 120);
-      ctx.fillText(`${L.name} · ${L.tag}`, PX + 12, c4[0] + 146);
+      ctx.fillText(L.tag, PX + 12, c4[0] + 146);
       // rockets, bursts, debris
       for (const p of s.bits) if (p.smoke) { ctx.globalAlpha = (1 - p.life / p.max) * 0.7; ctx.fillStyle = mix('#8a807a', '#3a3236', n); ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 1;
@@ -636,7 +634,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
   });
 
   const L = LEVELS[level];
-  const shareText = `I scored ${result.score.toLocaleString()} in Siege & Stack (${L.name}) and cleared ${result.waves} wave${result.waves === 1 ? '' : 's'} of militants. Can you beat it?`;
+  const shareText = `I scored ${result.score.toLocaleString()} in Siege & Stack and cleared ${result.waves} wave${result.waves === 1 ? '' : 's'} of militants. Can you beat it?`;
   const enc = encodeURIComponent;
   return (
     <div className="ss">
@@ -648,27 +646,22 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
           <div className="ft-overlay">
             <h2>Siege &amp; Stack</h2>
             <p>Militants are crossing the desert. You score only by completing rows, and each one draws a militant rocket that blows it up (one-colour rows score a big bonus). Reach each wave’s points target before the timer runs out, or the militants overrun the fort.</p>
-            <div className="ft-cities">
-              {(Object.keys(LEVELS) as Level[]).map(l => (
-                <button key={l} className={`ft-city ss-${l}`} onClick={() => start(l)}>
-                  <strong>{LEVELS[l].name}</strong><span>{LEVELS[l].tag}</span><small>First target {LEVELS[l].target} points · Your best: {(best[l] ?? 0).toLocaleString()}</small>
-                </button>))}
-            </div>
+            <button className="btn ss-play" onClick={() => start('standard')}>Play</button>
+            <p className="ss-best">First target {LEVELS.standard.target} points · Your best: {(best.standard ?? 0).toLocaleString()}</p>
             <p className="ft-keys"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> rotate · <kbd>↓</kbd> faster · <kbd>Space</kbd> drop · <kbd>C</kbd> hold</p>
           </div>
         )}
-        {mode === 'ready' && <div className="ft-overlay ss-ready"><p><strong>{L.name}</strong> · {L.tag}</p>
+        {mode === 'ready' && <div className="ft-overlay ss-ready"><p>Wave 1: score <strong>{L.target}</strong> before they arrive</p>
           <button className="btn" onClick={go}>Start</button><p className="ft-tap">or press <kbd>Space</kbd></p>
-          <button className="ft-back" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>← Change level</button></div>}
+          <button className="ft-back" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>← Back</button></div>}
         {mode === 'paused' && <div className="ft-overlay ft-over"><h2>Paused</h2><div className="ft-btns"><button className="btn" onClick={() => pause(false)}>Resume</button><button className="btn ghost" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>Quit</button></div></div>}
         {mode === 'over' && (
           <div className="ft-overlay ft-over">
             <h2>{newBest ? 'New personal best!' : 'The fort fell'}</h2>
             <p>{result.why}</p>
-            <div className="ft-scores"><div><span>Score</span><strong>{result.score.toLocaleString()}</strong></div><div><span>Best · {L.name}</span><strong>{(best[level] ?? result.score).toLocaleString()}</strong></div><div><span>Waves cleared</span><strong>{result.waves}</strong></div></div>
+            <div className="ft-scores"><div><span>Score</span><strong>{result.score.toLocaleString()}</strong></div><div><span>Your best</span><strong>{(best[level] ?? result.score).toLocaleString()}</strong></div><div><span>Waves cleared</span><strong>{result.waves}</strong></div></div>
             <div className="ft-btns">
               <button className="btn" onClick={() => start(level)}>Play again</button>
-              <button className="btn ghost" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>Change level</button>
             </div>
             <div className="ft-share">
               <span>Share your score</span>

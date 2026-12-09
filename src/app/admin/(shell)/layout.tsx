@@ -6,7 +6,7 @@ import { signOut } from '@/app/actions';
 export default async function Shell({ children }: { children: React.ReactNode }) {
   const c = await one<{ drafts: number; subs: number; comments: number }>(`SELECT
     (SELECT count(*)::int FROM posts WHERE status<>'published') drafts,
-    (SELECT count(*)::int FROM users WHERE role='reader') subs,
+    (SELECT count(*)::int FROM users WHERE role IN ('reader','admin')) subs,
     (SELECT count(*)::int FROM comments WHERE deleted_at IS NULL AND created_at > now() - interval '7 days') comments`);
   return (
     <div className="adm">

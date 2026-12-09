@@ -195,7 +195,7 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
         editor?.commands.setContent(rev.content_json || rev.content_html, { emitUpdate: true });
         setMeta(m => ({ ...m, title: rev.title, subtitle: rev.subtitle })); schedule(); setPanel(null);
       }} />}
-      {panel === 'publish' && <PublishModal {...{ post, meta, set, emailCount, pushCount, emailReady }} close={() => setPanel(null)} save={doSave}
+      {panel === 'publish' && <PublishModal {...{ post, meta, set, emailCount, pushCount, emailReady, siteUrl }} leadImage={meta.cover_image || (editor?.getHTML().match(/<img[^>]*src="([^"]+)"/)?.[1] ?? null)} close={() => setPanel(null)} save={doSave}
         onDone={(st, s) => { setStatus(st); setPanel(null); if (st === 'published') window.location.href = `/a/${s}`; else router.refresh(); }} />}
     </div>
   );
@@ -231,12 +231,12 @@ function SettingsDrawer({ meta, set, post, sections, paidEnabled, siteUrl, slug,
       <div className="form-row"><label className="lbl" htmlFor="st-st">Search headline</label><input id="st-st" className="field" value={meta.seo_title ?? ''} placeholder={meta.title} onChange={e => set('seo_title', e.target.value || null)} /><p className="help">Optional. Used by Google and social cards instead of the headline.</p></div>
       <div className="form-row"><label className="lbl" htmlFor="st-sd">Search description</label><textarea id="st-sd" className="field" rows={3} value={desc} placeholder={meta.subtitle} onChange={e => set('seo_description', e.target.value || null)} />
         <p className="help" style={desc.length > 160 ? { color: 'var(--danger)' } : undefined}>{desc.length}/160 characters</p></div>
-      <div className="form-row"><span className="lbl">Social image</span>
+      <div className="form-row"><span className="lbl">Preview image</span>
         {meta.social_image ? <div><img src={meta.social_image} alt="" style={{ width: '100%', borderRadius: 6 }} /><button className="abtn" onClick={() => set('social_image', null)}>Remove</button></div>
           : <button className="abtn" onClick={async () => { const [f] = await pickFiles('image/*'); if (f) set('social_image', (await upload(f)).url); }}>Upload image</button>}
-        <p className="help">Shown when the link is shared on X, WhatsApp or Facebook. Defaults to the lead image. Best at 1200×630.</p></div>
+        <p className="help">Shown when the link is shared on X, WhatsApp or Facebook, and as the article’s picture on the home and section pages. Best at 1200×630.</p></div>
       <h3>Danger zone</h3>
-      <button className="abtn danger" onClick={async () => { if (!confirm('Delete this post permanently?')) return; await fetch(`/api/admin/posts/${post.id}`, { method: 'DELETE' }); window.location.href = '/admin/posts'; }}>Delete post</button>
+      <button className="abtn danger" onClick={async () => { if (status !== 'draft' && !confirm('Delete this post permanently?')) return; await fetch(`/api/admin/posts/${post.id}`, { method: 'DELETE' }); window.location.href = '/admin/posts'; }}>Delete post</button>
     </aside>
   </>);
 }
@@ -268,19 +268,21 @@ function HistoryDrawer({ postId, close, onRestore }: { postId: number; close: ()
 }
 
 /* ---------- Publish ---------- */
-function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, close, save, onDone }: {
-  post: EditorPost; meta: Meta; set: <K extends keyof Meta>(k: K, v: Meta[K]) => void; emailCount: number; pushCount: number; emailReady: boolean;
+function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, siteUrl, leadImage, close, save, onDone }: {
+  post: EditorPost; meta: Meta; set: <K extends keyof Meta>(k: K, v: Meta[K]) => void; emailCount: number; pushCount: number; emailReady: boolean; siteUrl: string; leadImage: string | null;
   close: () => void; save: (r: 'manual') => Promise<any>; onDone: (s: 'published' | 'scheduled', slug: string) => void;
 }) {
   const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const [mode, setMode] = useState<'now' | 'schedule'>(post.status === 'scheduled' ? 'schedule' : 'now');
   const [when, setWhen] = useState(post.scheduled_at ? local(new Date(post.scheduled_at)) : local(new Date(Date.now() + 3600_000)));
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const backdated = !!meta.display_date && meta.display_date < new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
   const emailed = !!post.email_sent_at;
   const go = async () => {
     if (!meta.title.trim()) { setMsg('Add a headline first.'); return; }
+    if (!meta.social_image) { setMsg('Add a preview image first. It’s what people see when the article is shared and on the home page.'); return; }
     if (mode === 'schedule' && new Date(when).getTime() < Date.now() + 60_000) { setMsg('Pick a time in the future.'); return; }
     setBusy(true); setMsg(null);
     await save('manual');
@@ -295,7 +297,20 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, clos
     <div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && close()}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pub-h">
         <h2 id="pub-h">Ready to publish?</h2>
-        <p className="help" style={{ marginBottom: 18 }}>“{meta.title || 'Untitled'}”</p>
+        <p className="help" style={{ marginBottom: 14 }}>“{meta.title || 'Untitled'}”</p>
+        <div className="pub-preview">
+          <div className="lbl">Preview image <span className="help" style={{ display: 'inline', margin: 0 }}>· required</span></div>
+          <div className="share-card">
+            {meta.social_image ? <img src={meta.social_image} alt="" /> : <div className="share-empty">No image yet</div>}
+            <div className="share-text"><small>{siteUrl.replace(/^https?:\/\//, '')}</small><strong>{meta.seo_title || meta.title || 'Untitled'}</strong><span>{meta.seo_description || meta.subtitle}</span></div>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+            <button type="button" className="abtn" disabled={uploading} onClick={async () => { const [f] = await pickFiles('image/*'); if (!f) return; setUploading(true); try { set('social_image', (await upload(f)).url); setMsg(null); } catch (e: any) { setMsg(e.message); } setUploading(false); }}>{uploading ? 'Uploading…' : meta.social_image ? 'Replace image' : 'Upload image'}</button>
+            {leadImage && leadImage !== meta.social_image && <button type="button" className="abtn ghost" onClick={() => { set('social_image', leadImage); setMsg(null); }}>Use the lead image</button>}
+            {meta.social_image && <button type="button" className="abtn ghost" onClick={() => set('social_image', null)}>Remove</button>}
+          </div>
+          <p className="help">Shown when the article is shared on WhatsApp, X or Facebook, and as its picture on the home and section pages. It isn’t added to the article. Best at 1200×630.</p>
+        </div>
         <label className="choice"><input type="radio" name="mode" checked={mode === 'now'} onChange={() => setMode('now')} /><span><b>Publish now</b><small>Goes live on the site immediately.</small></span></label>
         <label className="choice"><input type="radio" name="mode" checked={mode === 'schedule'} onChange={() => setMode('schedule')} /><span><b>Schedule</b><small>Publishes automatically at the time you choose (your local time).</small>
           {mode === 'schedule' && <input type="datetime-local" className="field" style={{ marginTop: 8 }} value={when} onChange={e => setWhen(e.target.value)} />}</span></label>
@@ -310,7 +325,7 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, clos
         {msg && <div className="notice" style={{ marginTop: 14 }}>{msg}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
           <button className="abtn" onClick={close}>Keep editing</button>
-          <button className="abtn primary" onClick={go} disabled={busy}>{busy ? 'Working…' : mode === 'now' ? 'Publish now' : 'Schedule'}</button>
+          <button className="abtn primary" onClick={go} disabled={busy || uploading || !meta.social_image} title={meta.social_image ? undefined : 'Add a preview image first'}>{busy ? 'Working…' : mode === 'now' ? 'Publish now' : 'Schedule'}</button>
         </div>
       </div>
     </div>

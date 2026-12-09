@@ -6,10 +6,10 @@ export async function overview(days = 30) {
     (SELECT count(*)::int FROM events WHERE kind='view' AND day > CURRENT_DATE - $1::int) views,
     (SELECT count(DISTINCT visitor)::int FROM events WHERE kind='view' AND day > CURRENT_DATE - $1::int) visitors,
     (SELECT count(*)::int FROM events WHERE kind='read' AND day > CURRENT_DATE - $1::int) reads,
-    (SELECT count(*)::int FROM users WHERE role='reader' AND NOT banned) subs,
-    (SELECT count(*)::int FROM users WHERE role='reader' AND created_at > now() - ($1::int * interval '1 day')) new_subs,
+    (SELECT count(*)::int FROM users WHERE role IN ('reader','admin') AND NOT banned) subs,
+    (SELECT count(*)::int FROM users WHERE role IN ('reader','admin') AND created_at > now() - ($1::int * interval '1 day')) new_subs,
     (SELECT count(*)::int FROM events WHERE kind='view' AND day <= CURRENT_DATE - $1::int AND day > CURRENT_DATE - 2 * $1::int) prev_views,
-    (SELECT count(*)::int FROM users WHERE role='reader' AND created_at <= now() - ($1::int * interval '1 day') AND created_at > now() - (2 * $1::int * interval '1 day')) prev_new_subs`, [days]);
+    (SELECT count(*)::int FROM users WHERE role IN ('reader','admin') AND created_at <= now() - ($1::int * interval '1 day') AND created_at > now() - (2 * $1::int * interval '1 day')) prev_new_subs`, [days]);
 }
 export async function dailyViews(days = 30, postId?: number) {
   return q<{ day: string; views: number }>(`SELECT to_char(d, 'YYYY-MM-DD') AS day, COALESCE(v.n, 0)::int AS views
@@ -18,7 +18,7 @@ export async function dailyViews(days = 30, postId?: number) {
 }
 export async function dailySubs(days = 30) {
   return q<{ day: string; total: number }>(`SELECT to_char(d, 'YYYY-MM-DD') AS day,
-    (SELECT count(*)::int FROM users WHERE role='reader' AND created_at < d + interval '1 day') AS total
+    (SELECT count(*)::int FROM users WHERE role IN ('reader','admin') AND created_at < d + interval '1 day') AS total
     FROM generate_series(CURRENT_DATE - ($1::int - 1), CURRENT_DATE, interval '1 day') d ORDER BY d`, [days]);
 }
 export async function topPosts(days = 30, n = 10) {
