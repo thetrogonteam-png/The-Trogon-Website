@@ -27,14 +27,25 @@ export function BriefForm({ action, editing, today }: { action: (fd: FormData) =
   const [date, setDate] = useState(editing?.date ?? today);
   const [part, setPart] = useState<DayPart>(editing?.part ?? (new Date().getHours() < 12 ? 'morning' : 'afternoon'));
   const [found, setFound] = useState<string | null>(null);
-  const paste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const html = e.clipboardData.getData('text/html'), plain = e.clipboardData.getData('text/plain');
-    const raw = html ? htmlToText(html) : plain; if (!raw.trim()) return;
-    e.preventDefault();
+  /** Cleans pasted brief text and takes its date. Runs on a paste event (desktop) and also when text simply
+   *  appears in the box, because phone keyboards (iPhone and Android clipboard buttons) often insert text without one. */
+  const convert = (raw: string) => {
     const c = cleanBrief(raw);
     setBody(c.body);
     if (c.date) { setDate(c.date); if (c.part) setPart(c.part); setFound(`Time taken from the brief: ${new Date(c.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}, ${c.part === 'afternoon' ? 'Afternoon' : 'Morning'}.`); }
     else setFound('No date line found: using today. Pick Morning or Afternoon below.');
+  };
+  const paste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const html = e.clipboardData?.getData('text/html') || '', plain = e.clipboardData?.getData('text/plain') || '';
+    const raw = html ? htmlToText(html) : plain; if (!raw.trim()) return; // nothing readable: let the browser paste, and change() cleans it
+    e.preventDefault();
+    convert(raw);
+  };
+  // a whole brief arriving at once (a phone paste), or text that still has the WhatsApp title, sources or promo
+  const looksRaw = (t: string) => /🚨|🗞|📲|news brief\s*\||^\s*sources\s*:/im.test(t) || /^\s*[-–]\s+\S/m.test(t);
+  const change = (next: string) => {
+    if (next.length - body.length > 40 && looksRaw(next)) convert(next);
+    else setBody(next);
   };
   return (
     <form action={action} className="panel">
@@ -43,7 +54,7 @@ export function BriefForm({ action, editing, today }: { action: (fd: FormData) =
       <div className="form-row"><label className="lbl" htmlFor="bt">Title</label><input id="bt" className="field" name="title" defaultValue={editing?.title} placeholder="e.g. Eisenkot moves to oust Netanyahu" required /></div>
       <div className="brief-grid">
         <div className="form-row"><label className="lbl" htmlFor="bb">Paste the brief</label>
-          <textarea id="bb" className="field" name="body" rows={14} value={body} onChange={e => setBody(e.target.value)} onPaste={paste} required
+          <textarea id="bb" className="field" name="body" rows={14} value={body} onChange={e => change(e.target.value)} onPaste={paste} required
             placeholder={'Paste the whole brief as you post it on WhatsApp, 🚨 line, 🗞️ sources and all.\nThe title line, sources and promo are removed, the notes become bullets, bold stays bold, and the date line sets the time.'} />
           {found && <p className="help">{found}</p>}
         </div>
