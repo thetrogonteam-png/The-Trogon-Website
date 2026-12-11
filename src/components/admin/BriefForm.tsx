@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { cleanBrief, briefHtml, type DayPart } from '@/lib/briefClean';
 
-/** Copied WhatsApp text arrives as HTML with real bold; turn it back into *bold* WhatsApp text. */
+/** Copied WhatsApp text can arrive as HTML; keep only its plain text and line breaks (bold is dropped). */
 function htmlToText(html: string) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const walk = (n: Node): string => {
@@ -13,9 +13,6 @@ function htmlToText(html: string) {
     if (tag === 'BR') return '\n';
     if (tag === 'STYLE' || tag === 'SCRIPT') return '';
     let inner = Array.from(n.childNodes).map(walk).join('');
-    const w = n.style?.fontWeight;
-    const bold = tag === 'B' || tag === 'STRONG' || w === 'bold' || Number(w) >= 600;
-    if (bold && inner.trim()) { const lead = inner.match(/^\s*/)![0], trail = inner.match(/\s*$/)![0]; inner = `${lead}*${inner.trim().replace(/\*/g, '')}*${trail}`; }
     if (/^(P|DIV|LI|H[1-6]|TR)$/.test(tag)) inner += '\n';
     return inner;
   };
@@ -55,7 +52,7 @@ export function BriefForm({ action, editing, today }: { action: (fd: FormData) =
       <div className="brief-grid">
         <div className="form-row"><label className="lbl" htmlFor="bb">Paste the brief</label>
           <textarea id="bb" className="field" name="body" rows={14} value={body} onChange={e => change(e.target.value)} onPaste={paste} required
-            placeholder={'Paste the whole brief as you post it on WhatsApp, 🚨 line, 🗞️ sources and all.\nThe title line, sources and promo are removed, the notes become bullets, bold stays bold, and the date line sets the time.'} />
+            placeholder={'Paste the whole brief as you post it on WhatsApp, 🚨 line, 🗞️ sources and all.\nThe title line, sources and promo are removed, the notes become bullets, * stars are removed, and the date line sets the time.'} />
           {found && <p className="help">{found}</p>}
         </div>
         <div className="form-row"><span className="lbl">Preview</span>

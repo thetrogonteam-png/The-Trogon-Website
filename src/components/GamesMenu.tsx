@@ -21,7 +21,9 @@ export function GamesMenu({ active }: { active?: boolean }) {
   }, [open]);
   const leaveT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   return (
-    <li ref={wrap} className="games-menu" onMouseEnter={() => { clearTimeout(leaveT.current); show(); }} onMouseLeave={() => { leaveT.current = setTimeout(() => setOpen(false), 180); }}>
+    <li ref={wrap} className="games-menu"
+      onPointerEnter={e => { if (e.pointerType !== 'mouse') return; clearTimeout(leaveT.current); show(); }}
+      onPointerLeave={e => { if (e.pointerType !== 'mouse') return; leaveT.current = setTimeout(() => setOpen(false), 180); }}>
       <button ref={btn} type="button" aria-expanded={open} aria-haspopup="true" aria-current={active ? 'page' : undefined} onClick={() => (open ? setOpen(false) : show())}>
         Games <span aria-hidden="true">▾</span>
       </button>

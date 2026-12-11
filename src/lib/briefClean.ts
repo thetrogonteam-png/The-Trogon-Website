@@ -2,7 +2,7 @@ import { esc } from './util';
 /** Cleans a brief as it's posted on WhatsApp:
  *  - the 🚨 title line is removed, and its date and "Morning/Afternoon" become the brief's time
  *  - everything from the 🗞️ Sources line down (sources, "Compiled by", the 📲 promo) is removed
- *  - "- item" lines become bullets, *bold* stays bold
+ *  - "- item" lines become bullets, and every * star is removed (no bold)
  *  Safe to run more than once. Used in the browser (paste preview) and on the server. */
 export type DayPart = 'morning' | 'afternoon';
 export type CleanBrief = { body: string; date: string | null; part: DayPart | null };
@@ -29,7 +29,7 @@ export function cleanBrief(text: string): CleanBrief {
   // bullets
   const out = lines.map(l => {
     const b = l.match(/^\s*(?:[-–•●▪◦]|\*(?=\s))\s+(.*)$/);
-    return b ? `• ${b[1].trim()}` : l.trim();
+    return (b ? `• ${b[1].trim()}` : l.trim()).replace(/\*/g, '').replace(/ {2,}/g, ' ');
   });
   const body = out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return { body, date, part };

@@ -32,6 +32,9 @@ export function HomeBuilder({ initial, hasDraft, articles, popularIds, sections 
   const latestLayout = useRef(layout); latestLayout.current = layout;
   const secName = useCallback((s: string) => sections.find(x => x.slug === s)?.name ?? s, [sections]);
   const resolved = useMemo(() => resolveLayout(layout, articles, popularIds), [layout, articles, popularIds]);
+  const insp = useRef<HTMLElement>(null);
+  // phones: the settings panel is under the page, so scroll to it when a block or row is picked
+  useEffect(() => { if (sel && matchMedia('(max-width: 1000px)').matches) insp.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [sel?.kind, sel?.id]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2800); return () => clearTimeout(t); }, [toast]);
 
   const persist = useCallback(async () => {
@@ -195,7 +198,7 @@ export function HomeBuilder({ initial, hasDraft, articles, popularIds, sections 
           )}
         </div>
 
-        <aside className="hb-inspector" aria-label="Settings">
+        <aside className="hb-inspector" aria-label="Settings" ref={insp}>
           {!sel && <div className="hb-insp-empty"><h2>Edit your home page</h2><p>Select a block or a row to change it. Use <strong>+ Add block</strong> in any column, or <strong>+ Add row</strong> between rows.</p>
             <p>Story slots can be a specific article, or a rule like <em>Newest</em>, <em>Newest in Israel</em> or <em>Most popular</em>. Rules never repeat an article that’s already higher on the page.</p></div>}
           {selectedRow && (
@@ -210,7 +213,10 @@ export function HomeBuilder({ initial, hasDraft, articles, popularIds, sections 
           )}
           {selectedBlock && <Inspector key={selectedBlock.block.id} b={selectedBlock.block} articles={articles} sections={sections} secName={secName}
             onChange={p => patchBlock(selectedBlock.block.id, p)} onDelete={() => removeBlock(selectedBlock.block.id)} onDuplicate={() => duplicateBlock(selectedBlock.block.id)}
-            onUp={() => nudge(selectedBlock.block.id, -1)} onDown={() => nudge(selectedBlock.block.id, 1)} />}
+            onUp={() => nudge(selectedBlock.block.id, -1)} onDown={() => nudge(selectedBlock.block.id, 1)}
+            place={`${selectedBlock.row.id}:${selectedBlock.col}`}
+            places={layout.rows.flatMap((r, ri) => r.columns.map((_, c) => ({ v: `${r.id}:${c}`, label: `Row ${ri + 1} · ${r.columns.length === 1 ? 'full width' : `column ${c + 1} of ${r.columns.length}`}` })))}
+            onMoveTo={v => { const [rid, c] = v.split(':'); const row = layout.rows.find(r => r.id === rid); if (row) moveBlockTo(selectedBlock.block.id, rid, Number(c), row.columns[Number(c)].length); }} />}
         </aside>
       </div>
 
@@ -264,9 +270,10 @@ function Versions({ onClose, onRestore }: { onClose: () => void; onRestore: (l: 
 }
 
 /* ---------- Block settings ---------- */
-function Inspector({ b, articles, sections, secName, onChange, onDelete, onDuplicate, onUp, onDown }: {
+function Inspector({ b, articles, sections, secName, onChange, onDelete, onDuplicate, onUp, onDown, place, places, onMoveTo }: {
   b: Block; articles: Article[]; sections: Sec[]; secName: (s: string) => string;
   onChange: (p: Partial<Block>) => void; onDelete: () => void; onDuplicate: () => void; onUp: () => void; onDown: () => void;
+  place: string; places: { v: string; label: string }[]; onMoveTo: (v: string) => void;
 }) {
   const field = (label: string, el: React.ReactNode, help?: string) => <div className="form-row"><label className="lbl">{label}</label>{el}{help && <p className="help">{help}</p>}</div>;
   const text = (k: string, v: string, ph = '') => <input className="field" value={v} placeholder={ph} onChange={e => onChange({ [k]: e.target.value } as any)} />;
@@ -341,6 +348,7 @@ function Inspector({ b, articles, sections, secName, onChange, onDelete, onDupli
         {field('Text', <textarea className="field" rows={5} value={b.body} onChange={e => onChange({ body: e.target.value } as any)} />, 'Leave a blank line between paragraphs.')}
       </>)}
       {(b.type === 'briefs' || b.type === 'signup' || b.type === 'games') && <p className="help">This block has no settings. Move it wherever you like.</p>}
+      {places.length > 1 && field('Place', <select className="field" value={place} onChange={e => onMoveTo(e.target.value)}>{places.map(p => <option key={p.v} value={p.v}>{p.label}</option>)}</select>, 'Moves this block to another row or column (handy on a phone, where dragging doesn’t work).')}
       <div className="hb-insp-acts">
         <button className="abtn" onClick={onUp}>Move up</button><button className="abtn" onClick={onDown}>Move down</button>
         <button className="abtn" onClick={onDuplicate}>Duplicate</button><button className="abtn danger" onClick={onDelete}>Delete</button>

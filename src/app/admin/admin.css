@@ -246,3 +246,29 @@
 .seg { display: inline-flex; border: 1px solid var(--a-line); border-radius: 8px; overflow: hidden; }
 .seg label { padding: 8px 14px; cursor: pointer; font: 600 13px var(--sans); } .seg label.on { background: var(--teal); color: #fff; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 860px) {
+  .adm { grid-template-columns: minmax(0, 1fr); }
+  .adm-side nav { flex: 1 1 100%; white-space: nowrap; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 24px; }
+  .adm-side nav a { flex: none; }
+}
+@media (max-width: 720px) {
+  .ed-top { flex-wrap: wrap; padding: 8px 10px; gap: 6px 8px; }
+  .ed-top .l { min-width: 0; }
+  .ed-top .r { flex-wrap: wrap; margin-left: auto; gap: 6px; }
+  .ed-top .status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ed-top .abtn { padding: 7px 10px; }
+  .ed-top .l strong { white-space: nowrap; }
+  .hb .ed-top .l { flex-wrap: wrap; }
+  .hb .ed-top .status { flex-basis: 100%; order: 3; }
+  .hb-canvas { padding: 14px 10px 60px; }
+  .hb-cols { grid-template-columns: minmax(0, 1fr) !important; }
+  .hb-col + .hb-col { border-left: 0; border-top: 1px dashed var(--a-line); }
+  .hb-row-bar { flex-wrap: wrap; }
+}
+@media (max-width: 600px) {
+  .row { grid-template-columns: minmax(0, 1fr) !important; gap: 8px; padding: 12px 14px; }
+  .row .t { white-space: normal; }
+  .row .acts { flex-wrap: wrap; }
+}

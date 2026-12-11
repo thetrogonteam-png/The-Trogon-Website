@@ -16,9 +16,9 @@ export async function Header({ active }: { active?: string }) {
       <div className="util">
         <div className="wrap">
           <nav aria-label="Utility">
-            <Link href="/briefs">Middle East Briefs{!user && <AccountTag short />}</Link>
-            <Link href="/archive">Archive</Link>
-            <Link href="/p/about">About</Link>
+            <Link href="/briefs"><span className="u-long">Middle East </span>Briefs{!user && <AccountTag short />}</Link>
+            <Link className="u-wide" href="/archive">Archive</Link>
+            <Link className="u-wide" href="/p/about">About</Link>
           </nav>
           <nav aria-label="Account">
             <HeaderSearch />
@@ -26,7 +26,7 @@ export async function Header({ active }: { active?: string }) {
             {user ? (
               <>
                 {user.role === 'admin' && <Link href="/admin"><strong>Dashboard</strong></Link>}
-                <Link href="/account">{user.name || 'My account'}</Link>
+                <Link className="u-me" href="/account">{user.name || 'My account'}</Link>
               </>
             ) : null}
           </nav>

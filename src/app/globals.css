@@ -694,3 +694,17 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 .or-pad button { border: 0; border-radius: 12px; background: var(--teal); color: #fff; font: 700 20px var(--head); touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 3px 8px rgba(0,0,0,.18); }
 .or-pad button:active { filter: brightness(.82); }
 @media (pointer: coarse) { .or-pad { display: grid; } .or-stage { width: min(480px, 100%, calc((100svh - 140px) * 0.6667)); } .or { scroll-margin-top: 6px; } }
+
+/* Phones: a utility bar that fits on one line, with comfortable tap heights */
+.util a, .util nav button { white-space: nowrap; }
+@media (max-width: 600px) {
+  .util .wrap { gap: 10px; }
+  .util nav { gap: 14px; }
+  .util a { display: inline-flex; align-items: center; min-height: 38px; }
+  .util .u-long, .util .u-wide { display: none; }
+  .util .u-me { max-width: 92px; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 38px; }
+  /* sections row scrolls sideways: fade the right edge so it's clear there's more */
+  .sections { position: relative; }
+  .sections::after { content: ''; position: absolute; right: 0; top: 1px; bottom: 1px; width: 34px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--paper)); }
+  .sections ul { padding-right: 30px; }
+}
