@@ -40,7 +40,7 @@ export function BriefForm({ action, editing, today }: { action: (fd: FormData) =
     setChecking(true);
     try {
       const others = await briefsInSlot(date, part, editing?.id);
-      if (others.length) { setClash(others); setPos('0'); return; }
+      if (others.length) { setClash(others); setPos('0'); setTimeout(() => document.querySelector('.brief-order')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); return; }
     } catch { /* if the check fails, just publish */ }
     finally { setChecking(false); }
     asked.current = true; form.current?.requestSubmit();
@@ -89,13 +89,15 @@ export function BriefForm({ action, editing, today }: { action: (fd: FormData) =
           <div className="seg">{(['morning', 'afternoon'] as const).map(p => <label key={p} className={part === p ? 'on' : ''}><input type="radio" name="part" value={p} checked={part === p} onChange={() => { setPart(p); setClash(null); }} />{p === 'morning' ? 'Morning' : 'Afternoon'}</label>)}</div></div>
         <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>{!clash && <button className="abtn primary" disabled={checking}>{editing ? 'Save changes' : 'Publish brief'}</button>}{editing && <Link className="abtn" href="/admin/briefs">Cancel</Link>}</div>
       </div>
+      {clash && <p className="help bo-wait">Not published yet: choose the order below.</p>}
       {clash && (() => {
         const mine = titleRef.current?.value.trim() || 'This brief';
         const n = clash.length;
+        const dup = clash.some(c => c.title.trim().toLowerCase() === mine.toLowerCase());
         return (
           <div className="brief-order" role="group" aria-labelledby="bo-h">
             <h3 id="bo-h">{n === 1 ? 'There’s already a brief' : `There are already ${n} briefs`} for {slotLabel}. Which should go first?</h3>
-            <p className="help">The first one is shown on top.</p>
+            <p className="help">The first one is shown on top.{dup && <strong> A brief with this same title is already posted for this time. If it’s the same brief, press Cancel.</strong>}</p>
             <div className="bo-opts">
               {Array.from({ length: n + 1 }, (_, i) => {
                 const list = [...clash.map(c => c.title)]; list.splice(i, 0, `${mine}`);

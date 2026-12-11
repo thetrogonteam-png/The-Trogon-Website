@@ -283,3 +283,5 @@
 .bo-opts ol { margin: 0; padding-left: 20px; font-size: 14px; }
 .bo-opts li.me { font-weight: 700; color: var(--teal, #0e6462); }
 .bo-opts li em { font-weight: 400; color: var(--a-muted); }
+.bo-wait { margin: 10px 0 0; color: #b4541a; font-weight: 600; text-align: right; }
+.brief-order { scroll-margin: 20px; }
