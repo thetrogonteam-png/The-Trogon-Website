@@ -12,13 +12,16 @@ const tidy = (b: Brief): Brief => {
   const dayLabel = new Date(b.published_at).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Asia/Jerusalem' });
   return { ...b, body: c.body, day_part: part, when: briefWhen(b.published_at, part), day, dayLabel };
 };
-export const latestBriefs = async (n = 8, offset = 0) => (await q<Brief>(`SELECT * FROM briefs ORDER BY published_at DESC LIMIT $1 OFFSET $2`, [n, offset])).map(tidy);
+/** Newest first; briefs for the same date and time of day follow the order chosen when publishing. */
+export const BRIEF_ORDER = 'published_at DESC, slot_order DESC, id DESC';
+export const latestBriefs = async (n = 8, offset = 0) => (await q<Brief>(`SELECT * FROM briefs ORDER BY ${BRIEF_ORDER} LIMIT $1 OFFSET $2`, [n, offset])).map(tidy);
+/** How many briefs come before this one on the briefs page (to find which page it's on). */
+export const briefRank = async (id: number) => { const r = await one<{ n: string }>(`SELECT n FROM (SELECT id, row_number() OVER (ORDER BY ${BRIEF_ORDER}) - 1 AS n FROM briefs) t WHERE id=$1`, [id]); return r ? Number(r.n) : null; };
+export { briefHref } from './briefClean';
 export const briefById = async (id: number) => { const b = await one<Brief>(`SELECT * FROM briefs WHERE id=$1`, [id]); return b ? tidy(b) : null; };
 export const countBriefs = async () => Number((await one<{ n: string }>(`SELECT count(*) n FROM briefs`))?.n || 0);
 
 export { briefHtml } from './briefClean';
-/** Briefs just before and after one, for the single-brief page. */
-export const nearbyBriefs = async (b: Brief, n = 4) => (await q<Brief>(`SELECT * FROM briefs WHERE id<>$1 ORDER BY abs(extract(epoch FROM published_at - $2::timestamptz)) LIMIT $3`, [b.id, b.published_at, n])).map(tidy).sort((x, y) => +new Date(y.published_at) - +new Date(x.published_at));
 
 /** Briefs matching a search (whole or partial words), newest best matches first. */
 export async function searchBriefs(text: string, opts: { since?: string; limit?: number } = {}) {

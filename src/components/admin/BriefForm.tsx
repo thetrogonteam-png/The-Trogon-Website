@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { cleanBrief, briefHtml, type DayPart } from '@/lib/briefClean';
+import { briefsInSlot } from '@/app/admin/actions';
 
 /** Copied WhatsApp text can arrive as HTML; keep only its plain text and line breaks (bold is dropped). */
 function htmlToText(html: string) {
@@ -24,6 +25,28 @@ export function BriefForm({ action, editing, today }: { action: (fd: FormData) =
   const [date, setDate] = useState(editing?.date ?? today);
   const [part, setPart] = useState<DayPart>(editing?.part ?? (new Date().getHours() < 12 ? 'morning' : 'afternoon'));
   const [found, setFound] = useState<string | null>(null);
+  // another brief already posted for this date and time of day: ask which goes first
+  const [clash, setClash] = useState<{ id: number; title: string }[] | null>(null);
+  const [pos, setPos] = useState<string>('');
+  const [checking, setChecking] = useState(false);
+  const asked = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const slotChanged = !editing || editing.date !== date || editing.part !== part;
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    if (asked.current || !slotChanged) return; // already answered, or an edit that stays in its slot
+    e.preventDefault();
+    if (!e.currentTarget.reportValidity()) return;
+    setChecking(true);
+    try {
+      const others = await briefsInSlot(date, part, editing?.id);
+      if (others.length) { setClash(others); setPos('0'); return; }
+    } catch { /* if the check fails, just publish */ }
+    finally { setChecking(false); }
+    asked.current = true; form.current?.requestSubmit();
+  };
+  const confirmOrder = () => { asked.current = true; setTimeout(() => form.current?.requestSubmit(), 0); };
+  const slotLabel = `${new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · ${part === 'morning' ? 'Morning' : 'Afternoon'}`;
   /** Cleans pasted brief text and takes its date. Runs on a paste event (desktop) and also when text simply
    *  appears in the box, because phone keyboards (iPhone and Android clipboard buttons) often insert text without one. */
   const convert = (raw: string) => {
@@ -45,10 +68,11 @@ export function BriefForm({ action, editing, today }: { action: (fd: FormData) =
     else setBody(next.replace(/\*/g, '')); // stars are removed as soon as they appear, however the text got in
   };
   return (
-    <form action={action} className="panel">
+    <form ref={form} action={action} onSubmit={submit} className="panel">
+      <input type="hidden" name="pos" value={clash ? pos : ''} />
       <h2>{editing ? 'Edit brief' : 'Add a brief'}</h2>
       {editing && <input type="hidden" name="id" value={editing.id} />}
-      <div className="form-row"><label className="lbl" htmlFor="bt">Title</label><input id="bt" className="field" name="title" defaultValue={editing?.title} placeholder="e.g. Eisenkot moves to oust Netanyahu" required /></div>
+      <div className="form-row"><label className="lbl" htmlFor="bt">Title</label><input id="bt" ref={titleRef} className="field" name="title" defaultValue={editing?.title} placeholder="e.g. Eisenkot moves to oust Netanyahu" required /></div>
       <div className="brief-grid">
         <div className="form-row"><label className="lbl" htmlFor="bb">Paste the brief</label>
           <textarea id="bb" className="field" name="body" rows={14} value={body} onChange={e => change(e.target.value)} onPaste={paste} required
@@ -60,11 +84,34 @@ export function BriefForm({ action, editing, today }: { action: (fd: FormData) =
         </div>
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <div className="form-row" style={{ margin: 0 }}><label className="lbl" htmlFor="bd">Date</label><input id="bd" type="date" className="field" name="date" value={date} onChange={e => e.target.value && setDate(e.target.value)} /></div>
+        <div className="form-row" style={{ margin: 0 }}><label className="lbl" htmlFor="bd">Date</label><input id="bd" type="date" className="field" name="date" value={date} onChange={e => { if (e.target.value) { setDate(e.target.value); setClash(null); } }} /></div>
         <div className="form-row" style={{ margin: 0 }}><span className="lbl">Time</span>
-          <div className="seg">{(['morning', 'afternoon'] as const).map(p => <label key={p} className={part === p ? 'on' : ''}><input type="radio" name="part" value={p} checked={part === p} onChange={() => setPart(p)} />{p === 'morning' ? 'Morning' : 'Afternoon'}</label>)}</div></div>
-        <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}><button className="abtn primary">{editing ? 'Save changes' : 'Publish brief'}</button>{editing && <Link className="abtn" href="/admin/briefs">Cancel</Link>}</div>
+          <div className="seg">{(['morning', 'afternoon'] as const).map(p => <label key={p} className={part === p ? 'on' : ''}><input type="radio" name="part" value={p} checked={part === p} onChange={() => { setPart(p); setClash(null); }} />{p === 'morning' ? 'Morning' : 'Afternoon'}</label>)}</div></div>
+        <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>{!clash && <button className="abtn primary" disabled={checking}>{editing ? 'Save changes' : 'Publish brief'}</button>}{editing && <Link className="abtn" href="/admin/briefs">Cancel</Link>}</div>
       </div>
+      {clash && (() => {
+        const mine = titleRef.current?.value.trim() || 'This brief';
+        const n = clash.length;
+        return (
+          <div className="brief-order" role="group" aria-labelledby="bo-h">
+            <h3 id="bo-h">{n === 1 ? 'There’s already a brief' : `There are already ${n} briefs`} for {slotLabel}. Which should go first?</h3>
+            <p className="help">The first one is shown on top.</p>
+            <div className="bo-opts">
+              {Array.from({ length: n + 1 }, (_, i) => {
+                const list = [...clash.map(c => c.title)]; list.splice(i, 0, `${mine}`);
+                return (
+                  <label key={i} className={pos === String(i) ? 'on' : ''}>
+                    <input type="radio" name="bo" checked={pos === String(i)} onChange={() => setPos(String(i))} />
+                    <ol>{list.map((t, j) => <li key={j} className={j === i ? 'me' : ''}>{t}{j === i && <em> (this one)</em>}</li>)}</ol>
+                  </label>);
+              })}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="abtn primary" onClick={confirmOrder}>{editing ? 'Save changes' : 'Publish brief'}</button>
+              <button type="button" className="abtn" onClick={() => setClash(null)}>Cancel</button>
+            </div>
+          </div>);
+      })()}
     </form>
   );
 }

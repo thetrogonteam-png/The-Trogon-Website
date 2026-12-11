@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SECTIONS } from '@/lib/config';
 import { LocalTime } from './LocalTime';
+import { briefHref } from '@/lib/briefClean';
 
 type Row = { slug: string; title: string; section: string; published_at: string; locked: boolean; snippet: string };
 type BriefRow = { id: number; title: string; when: string; snippet: string };
@@ -51,7 +52,7 @@ export function HeaderSearch() {
 
   const more = async () => { const j = await (await fetch(`/api/search?${params(rows.length)}`)).json(); setRows(r => [...r, ...j.rows]); };
   const go = (slug: string) => { setOpen(false); setMobileOpen(false); router.push(`/a/${slug}`); };
-  const goBrief = (id: number) => { setOpen(false); setMobileOpen(false); router.push(`/briefs/${id}`); };
+  const goBrief = (id: number) => { setOpen(false); setMobileOpen(false); router.push(briefHref(id)); };
   const count = rows.length + briefs.length; // keyboard moves through articles, then briefs
   const pick = (i: number) => { if (i < rows.length) go(rows[i].slug); else if (briefs[i - rows.length]) goBrief(briefs[i - rows.length].id); };
   const onKey = (e: React.KeyboardEvent) => {

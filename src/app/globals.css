@@ -708,3 +708,16 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
   .sections::after { content: ''; position: absolute; right: 0; top: 1px; bottom: 1px; width: 34px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--paper)); }
   .sections ul { padding-right: 30px; }
 }
+.ss-modes { grid-template-columns: 1fr 1fr !important; max-width: 400px; }
+.ss-modes .ft-city { grid-template-columns: 1fr; align-content: start; gap: 6px; padding: 14px 16px 16px; }
+.ss-modes .ft-city span { grid-row: auto; justify-self: start; }
+.ss-modes .ft-city small { line-height: 1.4; }
+.ss-siege { background: linear-gradient(135deg, #b5652e, #6e3a16); }
+.ss-endless { background: linear-gradient(135deg, #1b8a86, #0e4f4d); }
+@media (max-width: 420px) { .ss-modes { grid-template-columns: 1fr !important; } }
+/* the brief someone clicked on (from search, the home page or the dashboard) */
+.lb-card { scroll-margin-top: 90px; }
+.lb-card.is-target { box-shadow: 0 0 0 2px var(--teal), 0 8px 24px rgba(14,100,98,.16); animation: lb-target 2.4s ease-out 1; }
+@keyframes lb-target { 0% { box-shadow: 0 0 0 6px rgba(14,100,98,.35); } 100% { box-shadow: 0 0 0 2px var(--teal), 0 8px 24px rgba(14,100,98,.16); } }
+@media (max-width: 420px) { .ss-modes .ft-city { padding: 10px 14px 12px; } .ss .ft-overlay h2 { margin-top: 26px; } }
+@media (pointer: coarse) { .ss .ft-keys { display: none; } }

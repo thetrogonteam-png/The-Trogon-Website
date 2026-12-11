@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Header } from '@/components/Header';
-import { latestBriefs, countBriefs } from '@/lib/briefs';
+import { latestBriefs, countBriefs, briefRank, briefById } from '@/lib/briefs';
+import { ScrollToBrief } from '@/components/ScrollToBrief';
 import { getSettings } from '@/lib/settings';
 import { Tracker } from '@/components/client';
 import { BriefTimeline, partName } from '@/components/BriefTimeline';
@@ -12,11 +13,18 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Middle East Briefs', description: 'Near-daily summaries of the most important developments in the Middle East.' };
 const PER = 15;
 
-export default async function Briefs({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-  const pageAsked = Math.max(1, Number((await searchParams).page) || 1);
+export default async function Briefs({ searchParams }: { searchParams: Promise<{ page?: string; b?: string }> }) {
+  const sp = await searchParams;
   const user = await currentUser();
-  const page = user ? pageAsked : 1;
-  const [briefs, total, s] = await Promise.all([latestBriefs(user ? PER : 1, user ? (page - 1) * PER : 0), countBriefs(), getSettings()]);
+  // ?b=<id> opens the page the brief is on and scrolls to it (from search, the home page or the dashboard)
+  const want = Number(sp.b) || 0;
+  const rank = want ? await briefRank(want) : null;
+  const page = user ? (rank != null && !sp.page ? Math.floor(rank / PER) + 1 : Math.max(1, Number(sp.page) || 1)) : 1;
+  const [listed, total, s] = await Promise.all([latestBriefs(user ? PER : 1, user ? (page - 1) * PER : 0), countBriefs(), getSettings()]);
+  // signed-out readers see the newest brief, plus the one they came for
+  const extra = !user && rank != null && !listed.some(b => b.id === want) ? await briefById(want) : null;
+  const briefs = extra ? [...listed, extra] : listed;
+  const target = rank != null ? want : undefined;
   const top = briefs[0];
   return (<>
     <Header />
@@ -32,7 +40,8 @@ export default async function Briefs({ searchParams }: { searchParams: Promise<{
         </div>
       </header>
       {!briefs.length && <div className="empty">No briefs yet.</div>}
-      <BriefTimeline briefs={briefs} firstIsLatest={page === 1} />
+      <BriefTimeline briefs={briefs} firstIsLatest={page === 1} target={target} />
+      {target && <ScrollToBrief id={target} />}
       {!user && briefs.length > 0 && (
         <div className="wall lb-wall"><div className="wall-box">
           <img src="/brand/mark.png" alt="" />

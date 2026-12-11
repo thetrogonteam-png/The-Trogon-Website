@@ -64,3 +64,6 @@ export function briefHtml(text: string) {
   }
   return out.join('');
 }
+
+/** Where a brief lives: the briefs page, scrolled to it (briefs no longer have pages of their own). */
+export const briefHref = (id: number) => `/briefs?b=${id}#brief-${id}`;

@@ -85,10 +85,25 @@ export async function saveBrief(fd: FormData) {
   const part: DayPart = fd.get('part') === 'afternoon' ? 'afternoon' : fd.get('part') === 'morning' ? 'morning' : c.part ?? 'morning';
   if (!title || !body) redirect('/admin/briefs?e=1');
   const at = date ? `${date} ${PART_TIME[part]}` : null;
+  let saved = id;
   if (id) await q(`UPDATE briefs SET title=$2, body=$3, day_part=$5, published_at=COALESCE($4::timestamp AT TIME ZONE 'Asia/Jerusalem', published_at) WHERE id=$1`, [id, title, body, at, part]);
-  else await q(`INSERT INTO briefs (title, body, day_part, published_at) VALUES ($1,$2,$4,COALESCE($3::timestamp AT TIME ZONE 'Asia/Jerusalem', now()))`, [title, body, at, part]);
-  revalidatePath('/admin/briefs'); revalidatePath('/');
-  redirect('/admin/briefs?saved=1');
+  else saved = (await one<{ id: number }>(`INSERT INTO briefs (title, body, day_part, published_at, slot_order) VALUES ($1,$2,$4,COALESCE($3::timestamp AT TIME ZONE 'Asia/Jerusalem', now()),
+    COALESCE((SELECT max(slot_order) + 1 FROM briefs WHERE published_at = COALESCE($3::timestamp AT TIME ZONE 'Asia/Jerusalem', now())), 0)) RETURNING id`, [title, body, at, part]))!.id;
+  // another brief for the same date and time of day: put this one where it was asked to go (0 = shown first)
+  const pos = fd.get('pos');
+  if (saved && pos !== null && pos !== '') {
+    const others = await q<{ id: number }>(`SELECT id FROM briefs WHERE published_at = (SELECT published_at FROM briefs WHERE id=$1) AND id<>$1 ORDER BY slot_order DESC, id DESC`, [saved]);
+    const order = others.map(o => o.id); order.splice(Math.max(0, Math.min(order.length, Number(pos) || 0)), 0, saved);
+    for (let i = 0; i < order.length; i++) await q(`UPDATE briefs SET slot_order=$2 WHERE id=$1`, [order[i], order.length - i]);
+  }
+  revalidatePath('/admin/briefs'); revalidatePath('/'); revalidatePath('/briefs');
+  redirect(`/admin/briefs?saved=${id ? 'edit' : 'new'}`);
+}
+/** Briefs already posted for a date and time of day, in the order they're shown (for "which goes first?"). */
+export async function briefsInSlot(date: string, part: DayPart, exceptId?: number) {
+  await guard();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  return q<{ id: number; title: string }>(`SELECT id, title FROM briefs WHERE published_at = $1::timestamp AT TIME ZONE 'Asia/Jerusalem' AND id <> $2 ORDER BY slot_order DESC, id DESC`, [`${date} ${PART_TIME[part === 'afternoon' ? 'afternoon' : 'morning']}`, exceptId ?? 0]);
 }
 export async function deleteBrief(id: number) {
   await guard();

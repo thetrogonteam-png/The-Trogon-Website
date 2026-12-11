@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import { one } from '@/lib/db';
+import { one, q } from '@/lib/db';
 import { briefApiKey } from '@/lib/settings';
 import { cleanBrief, PART_TIME } from '@/lib/briefClean';
 
@@ -24,6 +24,8 @@ export async function POST(req: Request) {
   const row = c.date
     ? await one<{ id: number }>(`INSERT INTO briefs (title, body, day_part, published_at, source) VALUES ($1,$2,$3,$4::timestamp AT TIME ZONE 'Asia/Jerusalem','api') RETURNING id`, [title.slice(0, 200), body.slice(0, 20000), part, `${c.date} ${PART_TIME[part]}`])
     : await one<{ id: number }>(`INSERT INTO briefs (title, body, day_part, published_at, source) VALUES ($1,$2,$3,$4,'api') RETURNING id`, [title.slice(0, 200), body.slice(0, 20000), part, b?.published_at && !isNaN(Date.parse(b.published_at)) ? new Date(b.published_at) : new Date()]);
+  // a newer brief for the same date and time of day shows first
+  await q(`UPDATE briefs b SET slot_order = COALESCE((SELECT max(slot_order) + 1 FROM briefs o WHERE o.published_at = b.published_at AND o.id <> b.id), 0) WHERE id=$1`, [row!.id]);
   return NextResponse.json({ ok: true, id: row!.id });
 }
 function defaultTitle(body: string) {
