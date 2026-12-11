@@ -37,9 +37,9 @@ export default async function Briefs({ searchParams }: { searchParams: Promise<{
         <div className="wall lb-wall"><div className="wall-box">
           <img src="/brand/mark.png" alt="" />
           <h2>Sign up to see every brief</h2>
-          <p>The newest brief is open to everyone. Sign up free to scroll back through every Middle East Brief{total > 1 ? ` (${total.toLocaleString()} so far)` : ''}.</p>
+          <p>The newest brief is open to everyone. Sign up free to scroll back through every Middle East Brief.</p>
           <SignupForm next="/briefs" compact />
-          <p className="fine">Already have an account? <Link href="/login?next=/briefs">Sign in</Link>. Free, no card needed.</p>
+          <p className="fine">Already have an account? <Link href="/login?next=/briefs">Sign in</Link>. It’s free.</p>
         </div></div>
       )}
       {user && <nav className="pager">{page > 1 ? <Link href={`/briefs?page=${page - 1}`}>Newer briefs</Link> : <span />}{page * PER < total ? <Link href={`/briefs?page=${page + 1}`}>Older briefs</Link> : <span />}</nav>}

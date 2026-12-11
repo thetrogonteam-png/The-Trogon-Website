@@ -102,7 +102,7 @@ export default async function ArticlePage({ params, searchParams }: P) {
                 <h2>Sign up to keep reading</h2>
                 <p>Our three newest articles are open to everyone. Sign up free to read the full archive, including this piece, and get new articles by email.</p>
                 <SignupForm next={`/a/${post.slug}`} compact />
-                <p className="fine">Already have an account? <Link href={`/login?next=/a/${post.slug}`}>Sign in</Link>. Free, no card needed.</p>
+                <p className="fine">Already have an account? <Link href={`/login?next=/a/${post.slug}`}>Sign in</Link>. It’s free.</p>
               </>)}
             </div>
           </div>
