@@ -1,6 +1,13 @@
+function siteUrl() {
+  const env = (process.env.SITE_URL || '').trim().replace(/\/$/, '');
+  if (process.env.VERCEL_ENV === 'production') return env && !/\.vercel\.app$/i.test(env) ? env : 'https://thetrogon.com';
+  return env || (process.env.NODE_ENV === 'production' && process.env.VERCEL ? 'https://thetrogon.com' : 'http://localhost:3000');
+}
 export const SITE = {
   name: 'The Trogon',
-  url: (process.env.SITE_URL || 'http://localhost:3000').replace(/\/$/, ''),
+  /** The site's public address, used in links, emails, sharing and the sitemap. The live site is always
+   *  https://thetrogon.com (a SITE_URL left pointing at a .vercel.app test address is ignored there). */
+  url: siteUrl(),
   description: 'Independent analysis of Israel, the Middle East and the powers that shape it.',
   teal: '#0e6462',
   freeLatestCount: 3,

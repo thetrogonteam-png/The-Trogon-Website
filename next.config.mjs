@@ -4,7 +4,11 @@ const nextConfig = {
   serverExternalPackages: ['sharp', 'pg', 'web-push', 'mammoth', 'jszip'],
   experimental: { serverActions: { bodySizeLimit: '25mb' } },
   async redirects() {
-    return [{ source: '/search', destination: '/', permanent: false }, { source: '/p/editorial-standards', destination: '/p/about', permanent: true }, { source: '/p/corrections', destination: '/p/about', permanent: true }, { source: '/games/flappy-trogon', destination: '/games/flapping-trogon', permanent: true }];
+    return [
+      // www.thetrogon.com → thetrogon.com
+      { source: '/:path*', has: [{ type: 'host', value: 'www.thetrogon.com' }], destination: 'https://thetrogon.com/:path*', permanent: true },
+      { source: '/search', destination: '/', permanent: false }, { source: '/p/editorial-standards', destination: '/p/about', permanent: true }, { source: '/p/corrections', destination: '/p/about', permanent: true }, { source: '/games/flappy-trogon', destination: '/games/flapping-trogon', permanent: true },
+    ];
   },
   async headers() {
     return [{
