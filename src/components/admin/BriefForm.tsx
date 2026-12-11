@@ -42,7 +42,7 @@ export function BriefForm({ action, editing, today }: { action: (fd: FormData) =
   const looksRaw = (t: string) => /🚨|🗞|📲|news brief\s*\||^\s*sources\s*:/im.test(t) || /^\s*[-–]\s+\S/m.test(t);
   const change = (next: string) => {
     if (next.length - body.length > 40 && looksRaw(next)) convert(next);
-    else setBody(next);
+    else setBody(next.replace(/\*/g, '')); // stars are removed as soon as they appear, however the text got in
   };
   return (
     <form action={action} className="panel">

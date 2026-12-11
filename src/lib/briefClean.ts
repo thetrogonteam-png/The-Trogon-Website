@@ -48,7 +48,7 @@ export const PART_TIME: Record<DayPart, string> = { morning: '08:00', afternoon:
 /** Formats WhatsApp-style text (*bold*, _italic_, • bullets, blank-line paragraphs) as safe HTML. */
 export function briefHtml(text: string) {
   const inline = (s: string) => esc(s)
-    .replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>')
+    .replace(/\*/g, '') // stars are never bold: they're just removed
     .replace(/(^|\s)_([^_\n]+)_(?=\s|$|[.,;:!?])/g, '$1<em>$2</em>')
     .replace(/~([^~\n]+)~/g, '<s>$1</s>')
     .replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
