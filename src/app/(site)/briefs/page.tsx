@@ -8,6 +8,7 @@ import { BriefTimeline, partName } from '@/components/BriefTimeline';
 import { currentUser } from '@/lib/auth';
 import { SignupForm } from '@/components/client';
 import { AccountTag } from '@/components/AccountTag';
+import { Mark } from '@/components/Mark';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Middle East Briefs', description: 'Near-daily summaries of the most important developments in the Middle East.' };
@@ -44,7 +45,7 @@ export default async function Briefs({ searchParams }: { searchParams: Promise<{
       {target && <ScrollToBrief id={target} />}
       {!user && briefs.length > 0 && (
         <div className="wall lb-wall"><div className="wall-box">
-          <img src="/brand/mark.png" alt="" />
+          <Mark />
           <h2>Sign up to see every brief</h2>
           <p>The newest brief is open to everyone. Sign up free to scroll back through every Middle East Brief.</p>
           <SignupForm next="/briefs" compact />

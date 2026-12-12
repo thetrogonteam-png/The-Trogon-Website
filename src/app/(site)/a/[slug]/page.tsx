@@ -13,6 +13,7 @@ import { renderArticle, previewBlocks } from '@/lib/render';
 import { q, one } from '@/lib/db';
 import { SITE, sectionName } from '@/lib/config';
 import { excerpt, readingMinutes } from '@/lib/util';
+import { Mark } from '@/components/Mark';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ slug: string }>; searchParams: Promise<{ welcome?: string }> };
@@ -93,7 +94,7 @@ export default async function ArticlePage({ params, searchParams }: P) {
         {!acc.open && (
           <div className="wall">
             <div className="wall-box">
-              <img src="/brand/mark.png" alt="" />
+              <Mark />
               {acc.reason === 'needs-paid' ? (<>
                 <h2>This article needs a paid plan</h2>
                 <p>Upgrade to read it in full and support independent analysis.</p>

@@ -7,6 +7,7 @@ import { isOwnMedia } from '@/lib/storage';
 import { sectionName } from '@/lib/config';
 import { paragraphExcerpt } from '@/lib/util';
 import { ROW_PRESETS, phoneBlocks, type Article, type Block, type HomeLayout, type StoryStyle } from '@/lib/homeLayout';
+import { Mark } from '@/components/Mark';
 
 type Ctx = { resolved: Map<string, Article[]>; locked: Set<number>; signedIn: boolean; mostRead: Article[] };
 
@@ -95,7 +96,7 @@ function BlockView({ b, ctx }: { b: Block; ctx: Ctx }) {
     case 'briefs': return <BriefsRail />;
     case 'signup': return ctx.signedIn ? null : (
       <section className="cta-band" aria-label="Sign up">
-        <img src="/brand/mark.png" alt="" />
+        <Mark />
         <div><h2>Read the full archive, free</h2><p>Sign up to read every article and get new analysis in your inbox.</p></div>
         <SignupForm next="/" compact />
       </section>

@@ -736,3 +736,8 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 .ms-tools button.on { background: var(--teal); color: #fff; }
 @media (max-width: 700px) { .ms .ft-overlay h2 { font-size: 28px; } .ms .ft-overlay p { font-size: 14px; margin-bottom: 12px; } .ms .ft-city { padding: 10px 14px; } }
 @media (max-width: 700px) { .ms .ft-btns .btn { padding: 9px 12px; font-size: 14px; white-space: nowrap; } .ms .ft-btns { flex-wrap: wrap; justify-content: center; gap: 6px; } .ms .ft-scores strong { font-size: 22px; } }
+/* the T in the mark turns white in dark mode */
+.mark-dark { display: none !important; }
+:root[data-theme='dark'] .mark-light { display: none !important; }
+:root[data-theme='dark'] .mark-dark { display: inline-block !important; }
+:root[data-theme='dark'] .mark-dark.mark-block { display: block !important; }

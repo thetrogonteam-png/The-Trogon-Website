@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { one } from '@/lib/db';
 import { AdminNav } from '@/components/admin/AdminNav';
 import { signOut } from '@/app/actions';
+import { Mark } from '@/components/Mark';
 
 export default async function Shell({ children }: { children: React.ReactNode }) {
   const c = await one<{ drafts: number; subs: number }>(`SELECT
@@ -10,7 +11,7 @@ export default async function Shell({ children }: { children: React.ReactNode })
   return (
     <div className="adm">
       <aside className="adm-side">
-        <Link href="/admin" className="brand"><img src="/brand/mark.png" alt="" /><span>The Trogon</span></Link>
+        <Link href="/admin" className="brand"><Mark /><span>The Trogon</span></Link>
         <Link href="/admin/posts/new" className="abtn primary new" prefetch={false}>New draft</Link>
         <AdminNav counts={c || { drafts: 0, subs: 0 }} />
         <div className="foot">
