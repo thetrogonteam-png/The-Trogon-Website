@@ -26,7 +26,8 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
           <tbody>{top.map(p => <tr key={p.id}><td><Link href={`/admin/stats/${p.id}`}>{p.title}</Link></td><td className="num">{p.views.toLocaleString()}</td><td className="num">{pct(p.reads, p.views)}%</td></tr>)}</tbody></table>
         {!top.length && <p className="help">No article views in this period.</p>}
       </div>
-      <div className="panel"><h2>Where readers come from</h2>
+      <div className="panel"><h2>Where visitors come from</h2>
+        <p className="help" style={{ marginTop: -4 }}>People visiting any page (the home page, briefs, games and articles), counted once a day each. The Articles table only counts article pages. “Direct / email” means they didn’t follow a link from another website: they typed the address, used a bookmark, or tapped a link in an email or an app like WhatsApp.</p>
         {refs.map(r => <div key={r.referrer} style={{ marginBottom: 10 }}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{r.referrer}</span><span>{r.n.toLocaleString()}</span></div><div className="meter"><i style={{ width: `${(r.n / refMax) * 100}%` }} /></div></div>)}
         {!refs.length && <p className="help">No data yet.</p>}
       </div>

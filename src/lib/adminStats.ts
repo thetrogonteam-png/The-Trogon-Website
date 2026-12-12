@@ -27,8 +27,11 @@ export async function topPosts(days = 30, n = 10) {
     FROM events e JOIN posts p ON p.id=e.post_id WHERE e.day > CURRENT_DATE - $1::int GROUP BY p.id ORDER BY views DESC LIMIT $2`, [days, n]);
 }
 export async function referrers(days = 30, postId?: number) {
-  return q<{ referrer: string; n: number }>(`SELECT COALESCE(referrer, 'Direct / email') referrer, count(*)::int n FROM events
-    WHERE kind='view' AND day > CURRENT_DATE - $1::int ${postId ? 'AND post_id=$2' : ''} GROUP BY 1 ORDER BY n DESC LIMIT 10`, postId ? [days, postId] : [days]);
+  // people, not page loads: each visitor counts once per source per day. The site's own addresses count as direct.
+  return q<{ referrer: string; n: number }>(`SELECT src AS referrer, count(DISTINCT (visitor, day))::int n FROM (
+      SELECT CASE WHEN referrer IS NULL OR referrer ~* '(^|\\.)thetrogon\\.com$|\\.vercel\\.app$|(^|\\.)vercel\\.com$' THEN 'Direct / email' ELSE referrer END src, visitor, day
+      FROM events WHERE kind='view' AND day > CURRENT_DATE - $1::int ${postId ? 'AND post_id=$2' : ''}) e
+    GROUP BY 1 ORDER BY n DESC LIMIT 10`, postId ? [days, postId] : [days]);
 }
 export async function postStats(postId: number) {
   return one<{ views: number; visitors: number; reads: number; saves: number; emailed: number; email_sent_at: string | null }>(`SELECT
