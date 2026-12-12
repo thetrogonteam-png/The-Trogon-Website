@@ -721,3 +721,18 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 @keyframes lb-target { 0% { box-shadow: 0 0 0 6px rgba(14,100,98,.35); } 100% { box-shadow: 0 0 0 2px var(--teal), 0 8px 24px rgba(14,100,98,.16); } }
 @media (max-width: 420px) { .ss-modes .ft-city { padding: 10px 14px 12px; } .ss .ft-overlay h2 { margin-top: 26px; } }
 @media (pointer: coarse) { .ss .ft-keys { display: none; } }
+
+/* Minesweeper */
+.ms { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ms-stage { touch-action: manipulation; -webkit-touch-callout: none; max-width: 100%; }
+.ms-stage .ft-overlay { padding: 18px; }
+.ms-iraq { background: linear-gradient(135deg, #c79a4e, #7a5524); }
+.ms-hormuz { background: linear-gradient(135deg, #2f8fb0, #175470); }
+.ms-syria { background: linear-gradient(135deg, #7d6a4a, #3e3524); }
+.ms .ft-cities { max-width: 340px; }
+.ms-results { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); border: 0; border-radius: 99px; padding: 9px 18px; background: var(--teal); color: #fff; font: 700 14px var(--head); box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
+.ms-tools { display: inline-flex; background: var(--paper); border: 1px solid var(--line); border-radius: 99px; padding: 3px; gap: 3px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.ms-tools button { border: 0; background: transparent; border-radius: 99px; padding: 10px 22px; font: 700 15px var(--head); color: var(--ink); cursor: pointer; }
+.ms-tools button.on { background: var(--teal); color: #fff; }
+@media (max-width: 700px) { .ms .ft-overlay h2 { font-size: 28px; } .ms .ft-overlay p { font-size: 14px; margin-bottom: 12px; } .ms .ft-city { padding: 10px 14px; } }
+@media (max-width: 700px) { .ms .ft-btns .btn { padding: 9px 12px; font-size: 14px; white-space: nowrap; } .ms .ft-btns { flex-wrap: wrap; justify-content: center; gap: 6px; } .ms .ft-scores strong { font-size: 22px; } }
