@@ -1,6 +1,6 @@
 import 'server-only';
 import { q, one } from './db';
-import { DEFAULT_INTRO, DEFAULT_OUTRO } from './standing';
+import { DEFAULT_INTRO, DEFAULT_OUTRO, DEFAULT_WELCOME } from './standing';
 
 export type Settings = {
   whatsappUrl: string;
@@ -9,6 +9,9 @@ export type Settings = {
   briefsTitle: string;
   articleIntro: string;
   articleOutro: string;
+  welcomeSubject: string;
+  welcomeHeading: string;
+  welcomeBody: string;
 };
 const DEFAULTS: Settings = {
   whatsappUrl: 'https://www.whatsapp.com/channel/0029Vb7qazX3wtb1k870zu26',
@@ -17,6 +20,9 @@ const DEFAULTS: Settings = {
   briefsTitle: 'Middle East Briefs',
   articleIntro: DEFAULT_INTRO,
   articleOutro: DEFAULT_OUTRO,
+  welcomeSubject: DEFAULT_WELCOME.subject,
+  welcomeHeading: DEFAULT_WELCOME.heading,
+  welcomeBody: DEFAULT_WELCOME.body,
 };
 let cache: { at: number; v: Settings } | null = null;
 export async function getSettings(): Promise<Settings> {

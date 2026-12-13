@@ -8,6 +8,7 @@ import { adminOrNull } from '@/lib/auth';
 import { invalidateFree } from '@/lib/posts';
 import { setSettings } from '@/lib/settings';
 import { sendPostEmail } from '@/lib/newsletter';
+import { DEFAULT_WELCOME } from '@/lib/standing';
 
 async function guard() { const a = await adminOrNull(); if (!a) throw new Error('Not allowed'); return a; }
 
@@ -124,6 +125,17 @@ export async function saveSettings(fd: FormData) {
   });
   invalidateFree();
   redirect('/admin/settings?saved=1');
+}
+export async function saveWelcomeEmail(fd: FormData) {
+  await guard();
+  const reset = fd.get('reset') === '1';
+  await setSettings(reset ? { welcomeSubject: DEFAULT_WELCOME.subject, welcomeHeading: DEFAULT_WELCOME.heading, welcomeBody: DEFAULT_WELCOME.body } : {
+    welcomeSubject: String(fd.get('welcomeSubject') || '').trim().slice(0, 200) || DEFAULT_WELCOME.subject,
+    welcomeHeading: String(fd.get('welcomeHeading') || '').trim().slice(0, 200) || DEFAULT_WELCOME.heading,
+    welcomeBody: String(fd.get('welcomeBody') ?? '').trim().slice(0, 5000) || DEFAULT_WELCOME.body,
+  });
+  revalidatePath('/admin/subscribers');
+  redirect('/admin/subscribers?welcome=saved#welcome');
 }
 export async function newBriefKey() {
   await guard();

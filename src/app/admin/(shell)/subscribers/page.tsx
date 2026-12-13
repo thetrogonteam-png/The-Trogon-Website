@@ -2,11 +2,13 @@ import Link from 'next/link';
 import { LocalTime } from '@/components/LocalTime';
 import { q, one } from '@/lib/db';
 import { SubscriberActions } from '@/components/admin/SubscriberActions';
-import { deleteImportedSubscribers } from '@/app/admin/actions';
+import { deleteImportedSubscribers, saveWelcomeEmail } from '@/app/admin/actions';
+import { WelcomeEmailEditor } from '@/components/admin/WelcomeEmailEditor';
+import { getSettings } from '@/lib/settings';
 
 type U = { id: number; role: string; email: string; name: string | null; plan: string; email_pref: string; banned: boolean; source: string; created_at: string; last_seen_at: string | null; email_verified_at: string | null };
 const PER = 50;
-export default async function Subscribers({ searchParams }: { searchParams: Promise<{ q?: string; f?: string; page?: string; added?: string }> }) {
+export default async function Subscribers({ searchParams }: { searchParams: Promise<{ q?: string; f?: string; page?: string; added?: string; welcome?: string }> }) {
   const sp = await searchParams;
   const term = (sp.q || '').trim().toLowerCase();
   const page = Math.max(1, Number(sp.page) || 1);
@@ -21,9 +23,10 @@ export default async function Subscribers({ searchParams }: { searchParams: Prom
     one<{ all: number; emailable: number; week: number }>(`SELECT count(*)::int "all", count(*) FILTER (WHERE email_pref<>'none' AND NOT banned)::int emailable, count(*) FILTER (WHERE created_at > now() - interval '7 days')::int week FROM users WHERE role IN ('reader','admin')`),
   ]);
   const qs = (p: Record<string, string | number>) => '?' + new URLSearchParams({ ...(term ? { q: term } : {}), f, ...p } as any).toString();
+  const st = await getSettings();
   return (<>
     <div className="adm-head"><div><h1>Accounts</h1><p>{stats!.all.toLocaleString()} total · {stats!.emailable.toLocaleString()} receive emails · +{stats!.week} this week</p></div>
-      <a className="abtn" href={`/api/admin/subscribers.csv${qs({})}`}>Export CSV</a></div>
+      <div style={{ display: 'flex', gap: 8 }}><a className="abtn" href="#welcome">Welcome email</a><a className="abtn" href={`/api/admin/subscribers.csv${qs({})}`}>Export CSV</a></div></div>
     {sp.added && <div className="notice">Added {sp.added} account(s). Existing emails were skipped.</div>}
     {imported > 0 && <form action={deleteImportedSubscribers} className="notice" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
       <span>{imported.toLocaleString()} email addresses were imported from Substack earlier. Remove them so only people who signed up here are on your list?</span>
@@ -35,7 +38,7 @@ export default async function Subscribers({ searchParams }: { searchParams: Prom
         <tbody>{rows.map(u => (
           <tr key={u.id}>
             <td><strong>{u.email}</strong>{u.role === 'admin' && <span className="pill lead" style={{ marginLeft: 6 }}>You (editor)</span>}{u.name && <div className="help" style={{ margin: 0 }}>{u.name}</div>}
-              <div style={{ display: 'flex', gap: 4, marginTop: 3 }}>{u.banned && <span className="pill">Banned</span>}{u.plan === 'comp' && <span className="pill lead">Comp</span>}{u.plan === 'paid' && <span className="pill pub">Paid</span>}{!u.email_verified_at && u.source === 'signup' && <span className="pill">Unconfirmed</span>}</div></td>
+              <div style={{ display: 'flex', gap: 4, marginTop: 3 }}>{u.banned && <span className="pill">Banned</span>}{u.plan === 'comp' && <span className="pill lead">Comp</span>}{u.plan === 'paid' && <span className="pill pub">Paid</span>}</div></td>
             <td><LocalTime iso={u.created_at} f="day" /></td>
             <td>{u.email_pref === 'none' ? 'Paused' : u.email_pref === 'following' ? 'Followed sections' : 'All articles'}</td>
             <td style={{ textTransform: 'capitalize' }}>{u.source === 'signup' ? 'Signed up' : u.source}</td>
@@ -44,6 +47,7 @@ export default async function Subscribers({ searchParams }: { searchParams: Prom
       {!rows.length && <div className="empty-state"><h3>No accounts match</h3></div>}
     </div>
     <nav className="pager" style={{ fontFamily: 'var(--sans)' }}>{page > 1 ? <Link href={qs({ page: page - 1 })}>Previous</Link> : <span />}{page * PER < total!.n ? <Link href={qs({ page: page + 1 })}>Next</Link> : <span />}</nav>
+    <WelcomeEmailEditor action={saveWelcomeEmail} subject={st.welcomeSubject} heading={st.welcomeHeading} body={st.welcomeBody} saved={sp.welcome === 'saved'} />
     
   </>);
 }

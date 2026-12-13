@@ -17,3 +17,11 @@ export function standingHtml(text: string): string[] {
     return h.replace(/\u0000(\d+)\u0000/g, (_m, i) => links[Number(i)]);
   });
 }
+
+/** The welcome email new sign-ups get. Edited in Dashboard → Accounts. {name} becomes the reader's first name, or "there". */
+export const DEFAULT_WELCOME = {
+  subject: 'Welcome to The Trogon',
+  heading: 'Welcome to The Trogon',
+  body: 'Hi {name},\nThanks for signing up! You now have full access to every article in our archive and every Middle East Brief.\nNew articles will arrive in this inbox. You can choose which emails you get anytime in your [account settings](https://thetrogon.com/account).\nIf you have any comments, questions, or concerns, email us at thetrogonteam@gmail.com.\nSincerely\nThe Trogon',
+};
+export const fillName = (text: string, name?: string | null) => text.replace(/\{name\}/gi, (name || '').trim().split(/\s+/)[0] || 'there');

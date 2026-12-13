@@ -285,3 +285,33 @@
 .bo-opts li em { font-weight: 400; color: var(--a-muted); }
 .bo-wait { margin: 10px 0 0; color: #b4541a; font-weight: 600; text-align: right; }
 .brief-order { scroll-margin: 20px; }
+
+/* Dashboard: top articles (title on top, numbers underneath, so it fits any width) */
+.top-list { list-style: none; margin: 0; padding: 0; }
+.top-list li { display: flex; flex-direction: column; gap: 3px; padding: 10px 0; border-bottom: 1px solid var(--a-line); min-width: 0; }
+.top-list li:last-child { border-bottom: 0; }
+.top-list a { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.top-list a:hover { color: var(--teal, #0e6462); }
+.top-list span { font-size: 13px; color: var(--a-muted); font-variant-numeric: tabular-nums; }
+/* any data table can scroll sideways on a phone instead of being cut off */
+@media (max-width: 700px) { .adm .panel:has(> table.data) { overflow-x: auto; } .adm table.data td, .adm table.data th { padding: 9px 10px; } }
+
+/* Accounts → Welcome email */
+.welcome-ed { margin-top: 22px; scroll-margin-top: 16px; }
+.welcome-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; margin-top: 10px; }
+@media (max-width: 900px) { .welcome-grid { grid-template-columns: minmax(0, 1fr); } }
+.welcome-ed code { font-size: 12px; background: var(--a-bg); padding: 1px 4px; border-radius: 4px; }
+.welcome-prev-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; color: var(--a-muted); font-weight: 600; flex-wrap: wrap; }
+.welcome-prev-bar label { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.welcome-prev-bar .field { width: 150px; padding: 5px 8px; font-size: 13px; }
+.welcome-prev { background: #f4f5f5; border: 1px solid var(--a-line); border-radius: 10px; padding: 12px; color: #1d1d1d; }
+.wp-subject { font: 13px Arial, sans-serif; margin-bottom: 10px; color: #333; overflow-wrap: anywhere; }
+.wp-subject span { color: #777; }
+.wp-mail { background: #fff; }
+.wp-logo { text-align: center; padding: 18px 20px 12px; border-bottom: 2px solid #0e6462; }
+.wp-logo img { width: 170px; height: auto; }
+.wp-body { padding: 18px 22px 20px; font-family: 'Roboto Slab', Georgia, serif; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.wp-body h1 { font-size: 21px; margin: 0 0 12px; color: #1d1d1d; }
+.wp-body p { margin: 0 0 12px; }
+.wp-body a { color: #0e6462; }
+.wp-btn { display: inline-block; background: #0e6462; color: #fff; font: 600 14px Arial, sans-serif; padding: 10px 20px; }

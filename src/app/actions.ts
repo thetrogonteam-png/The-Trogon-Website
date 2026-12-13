@@ -6,7 +6,8 @@ import {
   currentUser, createSession, destroySession, createLoginToken, consumeLoginToken,
   checkPassword, hashPassword, safeNext, randomToken, type User,
 } from '@/lib/auth';
-import { sendOne, loginEmail } from '@/lib/email';
+import { sendOne, loginEmail, welcomeEmail } from '@/lib/email';
+import { getSettings } from '@/lib/settings';
 import { SITE, sectionBySlug } from '@/lib/config';
 import { isEmail } from '@/lib/util';
 import { allow, clientIp } from '@/lib/ratelimit';
@@ -32,9 +33,9 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
     `INSERT INTO users (email, name, password_hash, unsubscribe_token, source, email_pref) VALUES ($1,$2,$3,$4,'signup','all') RETURNING id`,
     [email, name, await hashPassword(password), randomToken(18)]);
   await createSession(user!.id);
-  // Welcome email with a link that confirms the address.
-  const token = await createLoginToken(email, 'login', next);
-  sendOne({ to: email, ...loginEmail(`${SITE.url}/auth/verify?t=${token}`, 'welcome') }).catch(() => {});
+  // The welcome email (edited in Dashboard → Accounts). Only people who sign up themselves get it.
+  const w = await getSettings();
+  sendOne({ to: email, ...welcomeEmail({ subject: w.welcomeSubject, heading: w.welcomeHeading, body: w.welcomeBody }, name) }).catch(() => {});
   redirect(next === '/' ? '/welcome' : `${next}${next.includes('?') ? '&' : '?'}welcome=1`);
 }
 

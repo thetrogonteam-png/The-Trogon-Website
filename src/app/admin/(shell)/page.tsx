@@ -38,7 +38,7 @@ export default async function AdminHome() {
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.4fr) minmax(0,1fr)', gap: 18 }}>
       <div className="panel"><h2>Top articles <Link href="/admin/stats">More</Link></h2>
         {!top.length && <p className="help">Views will appear once readers arrive.</p>}
-        <table className="data"><tbody>{top.map(p => <tr key={p.id}><td><Link href={`/admin/stats/${p.id}`}>{p.title}</Link></td><td className="num">{p.views.toLocaleString()} views</td><td className="num">{pct(p.reads, p.views)}% read</td></tr>)}</tbody></table>
+        <ul className="top-list">{top.map(p => <li key={p.id}><Link href={`/admin/stats/${p.id}`}>{p.title}</Link><span>{p.views.toLocaleString()} view{p.views === 1 ? '' : 's'} · {pct(p.reads, p.views)}% read to the end</span></li>)}</ul>
       </div>
       <div>
         <div className="panel"><h2>Drafts & scheduled <Link href="/admin/posts?tab=drafts">All</Link></h2>

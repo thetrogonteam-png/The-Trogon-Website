@@ -1,6 +1,7 @@
 import 'server-only';
 import { SITE } from './config';
 import { esc } from './util';
+import { standingHtml, fillName } from './standing';
 
 export type Mail = { to: string; subject: string; html: string; text?: string; headers?: Record<string, string> };
 const FROM = () => process.env.EMAIL_FROM || 'The Trogon <news@thetrogon.com>';
@@ -41,6 +42,18 @@ export function emailLayout(inner: string, footer = '') {
 <tr><td style="padding:28px 32px 8px;font-size:18px;line-height:1.6">${inner}</td></tr>
 <tr><td style="padding:20px 32px 28px;border-top:1px solid #ddd;font:12px/1.5 Arial,sans-serif;color:#666">${footer}</td></tr>
 </table></td></tr></table></body></html>`;
+}
+
+/** The welcome email for someone who signed up themselves (never for people added or imported in the dashboard). */
+export function welcomeEmail(w: { subject: string; heading: string; body: string }, name?: string | null) {
+  const heading = fillName(w.heading, name), body = fillName(w.body, name);
+  const paras = standingHtml(body).map(p => `<p style="margin:0 0 14px">${p}</p>`).join('');
+  return {
+    subject: fillName(w.subject, name),
+    html: emailLayout(`<h1 style="font-size:26px;margin:0 0 14px">${esc(heading)}</h1>${paras}
+<p style="margin:22px 0 6px"><a href="${SITE.url}" style="display:inline-block;background:#0e6462;color:#fff;text-decoration:none;font:600 16px Arial,sans-serif;padding:13px 26px">Start reading</a></p>`),
+    text: `${heading}\n\n${body.split(/\r?\n/).filter(l => l.trim()).join('\n\n').replace(/\*\*/g, '').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')}\n\nStart reading: ${SITE.url}\n`,
+  };
 }
 
 export function loginEmail(link: string, purpose: 'login' | 'reset' | 'welcome') {
