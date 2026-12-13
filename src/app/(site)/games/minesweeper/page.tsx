@@ -17,7 +17,7 @@ export default async function MinesweeperPage() {
       <div className="ft-head"><p className="kicker">Games</p><h1>Minesweeper</h1><p>Clear roadside bombs in Iraq, sea mines in the Strait of Hormuz and landmines in Syria. Set a best score and a best time on each map.</p></div>
       {user ? <Minesweeper initialBest={best} shareUrl={`${SITE.url}/games/minesweeper`} /> : (
         <div className="ft-locked">
-          <img src="/games/minesweeper-card.png" alt="Minesweeper: a paper map of the Strait of Hormuz under a grid of squares" />
+          <img src="/games/minesweeper-card.png" alt="Minesweeper: paper squares over the sea, with tankers passing" />
           <div><h2>Sign up to play</h2><p>Games are free for everyone with a Trogon account. Your best scores are saved to your account.</p>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}><Link className="btn" href="/signup?next=/games/minesweeper">Sign up</Link><Link className="btn ghost" href="/login?next=/games/minesweeper">Sign in</Link></div></div>
         </div>
