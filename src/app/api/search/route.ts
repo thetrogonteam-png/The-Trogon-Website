@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const offset = Math.max(0, Math.min(500, Number(sp.get('offset')) || 0));
   if (qText.trim().length < 2 && !section && !since) return NextResponse.json({ rows: [], total: 0, briefs: [] });
   const [user, res, briefs] = await Promise.all([currentUser(), search({ q: qText, section, since, sort, limit: 8, offset, marks: true }),
-    offset === 0 && !section && qText.trim().length >= 2 ? searchBriefs(qText, { since, limit: 4 }) : Promise.resolve([])]);
+    offset === 0 && !section && qText.trim().length >= 2 ? searchBriefs(qText, { since, sort, limit: 10 }) : Promise.resolve([])]);
   const locked = await lockedSet(res.rows, user);
   return NextResponse.json({
     total: res.total,
