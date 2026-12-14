@@ -61,9 +61,11 @@ export async function removeSubscriber(userId: number) {
 export async function addSubscribers(fd: FormData) {
   await guard();
   const emails = String(fd.get('emails') || '').split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e));
-  for (const e of emails) await q(`INSERT INTO users (email, unsubscribe_token, source) VALUES ($1,$2,'manual') ON CONFLICT (email) DO NOTHING`, [e, crypto.randomBytes(18).toString('base64url')]);
+  // added people get new articles by email; nobody is notified that they were added
+  let added = 0;
+  for (const e of new Set(emails)) added += (await q(`INSERT INTO users (email, unsubscribe_token, source, email_pref) VALUES ($1,$2,'manual','all') ON CONFLICT (email) DO NOTHING RETURNING id`, [e, crypto.randomBytes(18).toString('base64url')])).length;
   revalidatePath('/admin/subscribers');
-  redirect(`/admin/subscribers?added=${emails.length}`);
+  redirect(`/admin/subscribers?added=${added}`);
 }
 
 export async function deleteImportedSubscribers() {
@@ -143,7 +145,8 @@ export async function testWelcomeEmail(_: unknown, fd: FormData): Promise<string
   const { sendOne, welcomeEmail, emailConfigured } = await import('@/lib/email');
   if (!emailConfigured()) return 'Email sending isn’t connected: RESEND_API_KEY is missing in Vercel (redeploy after adding it).';
   const w = { subject: String(fd.get('welcomeSubject') || ''), heading: String(fd.get('welcomeHeading') || ''), body: String(fd.get('welcomeBody') || '') };
-  const r = await sendOne({ to: me.email, ...welcomeEmail(w, me.name) });
+  const { latestForEmail } = await import('@/lib/newsletter');
+  const r = await sendOne({ to: me.email, ...welcomeEmail(w, me.name, await latestForEmail()) });
   if (r.ok) return `Sent to ${me.email}. If it isn’t in your inbox within a minute, check Spam and Promotions.`;
   const e = r.error || '';
   if (/domain is not verified|not verified/i.test(e)) return `Resend refused it: thetrogon.com isn’t verified yet. Open Resend → Domains and click “Verify DNS Records”. (${e.slice(0, 200)})`;

@@ -91,3 +91,9 @@ export async function runJobs() {
     return { promoted: promoted.length, emailed: emailDue.length };
   } finally { running = false; }
 }
+
+/** The newest few articles, for the end of the welcome email. */
+export async function latestForEmail(n = 3) {
+  return q<{ title: string; subtitle: string; slug: string; section: string }>(
+    `SELECT title, subtitle, slug, section FROM posts WHERE status='published' AND published_at <= now() ORDER BY COALESCE(display_date::timestamp, published_at) DESC LIMIT $1`, [n]).catch(() => []);
+}

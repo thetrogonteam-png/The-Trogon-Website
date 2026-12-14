@@ -8,6 +8,7 @@ import {
 } from '@/lib/auth';
 import { sendOne, loginEmail, welcomeEmail } from '@/lib/email';
 import { getSettings } from '@/lib/settings';
+import { latestForEmail } from '@/lib/newsletter';
 import { SITE, sectionBySlug } from '@/lib/config';
 import { isEmail } from '@/lib/util';
 import { allow, clientIp } from '@/lib/ratelimit';
@@ -23,20 +24,21 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
   if (!isEmail(email)) return { error: 'Enter a valid email address.' };
   if (password.length < 8) return { error: 'Choose a password of at least 8 characters.' };
   if (!allow(`signup:${await clientIp()}`, 8, 60 * 60_000)) return { error: 'Too many attempts. Try again in a little while.' };
-  const existing = await one<{ id: number; password_hash: string | null }>(`SELECT id, password_hash FROM users WHERE email=$1`, [email]);
-  if (existing) {
-    return { error: existing.password_hash
-      ? 'There’s already an account with this email. Sign in instead.'
-      : 'There’s already an account with this email. Use “Forgot password?” on the sign-in page to set a password.' };
-  }
-  const user = await one<{ id: number }>(
-    `INSERT INTO users (email, name, password_hash, unsubscribe_token, source, email_pref) VALUES ($1,$2,$3,$4,'signup','all') RETURNING id`,
-    [email, name, await hashPassword(password), randomToken(18)]);
+  const existing = await one<{ id: number; password_hash: string | null; banned: boolean }>(`SELECT id, password_hash, banned FROM users WHERE email=$1`, [email]);
+  if (existing?.password_hash) return { error: 'There’s already an account with this email. Sign in instead.' };
+  if (existing?.banned) return { error: 'This email can’t be used to sign up.' };
+  // Someone already on the email list (added or imported in the dashboard) makes their account the same way as anyone else:
+  // their existing row gets the password, so their email settings carry over and account history starts now.
+  const user = existing
+    ? await one<{ id: number }>(`UPDATE users SET password_hash=$2, name=COALESCE($3, name), signed_up_at=now() WHERE id=$1 RETURNING id`, [existing.id, await hashPassword(password), name])
+    : await one<{ id: number }>(
+      `INSERT INTO users (email, name, password_hash, unsubscribe_token, source, email_pref, signed_up_at) VALUES ($1,$2,$3,$4,'signup','all',now()) RETURNING id`,
+      [email, name, await hashPassword(password), randomToken(18)]);
   await createSession(user!.id);
   // The welcome email (edited in Dashboard → Accounts). Only people who sign up themselves get it.
   const w = await getSettings();
   // Wait for it to go out: on Vercel, work left running after the reply can be cut off.
-  await sendOne({ to: email, ...welcomeEmail({ subject: w.welcomeSubject, heading: w.welcomeHeading, body: w.welcomeBody }, name) })
+  await sendOne({ to: email, ...welcomeEmail({ subject: w.welcomeSubject, heading: w.welcomeHeading, body: w.welcomeBody }, name, await latestForEmail()) })
     .then(r => { if (r.failed) console.error('[signup] welcome email failed for', email); }).catch(e => console.error('[signup] welcome email error', e));
   // back to the page they came from, at the top: a fresh address makes the browser start at the top (the marker is removed on arrival)
   const [path, hash = ''] = next.split('#');
@@ -52,7 +54,7 @@ export async function signInWithPassword(_: FormState, fd: FormData): Promise<Fo
   if (!allow(`login:${ip}`, 10, 15 * 60_000) || !allow(`login:${email}`, 8, 15 * 60_000)) return { error: 'Too many attempts. Wait 15 minutes and try again.' };
   const u = await one<User & { password_hash: string | null }>(`SELECT * FROM users WHERE email=$1`, [email]);
   if (!u || !(await checkPassword(password, u.password_hash))) {
-    return { error: u && !u.password_hash ? 'This account doesn’t have a password yet. Click “Forgot password?” to set one.' : 'Wrong email or password.' };
+    return { error: u && !u.password_hash ? 'There’s no account with this email yet. Sign up to make one.' : 'Wrong email or password.' };
   }
   if (u.banned) return { error: 'This account has been suspended.' };
   await createSession(u.id);

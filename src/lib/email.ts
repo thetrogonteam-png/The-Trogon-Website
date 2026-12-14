@@ -45,15 +45,22 @@ export function emailLayout(inner: string, footer = '') {
 </table></td></tr></table></body></html>`;
 }
 
-/** The welcome email for someone who signed up themselves (never for people added or imported in the dashboard). */
-export function welcomeEmail(w: { subject: string; heading: string; body: string }, name?: string | null) {
+/** The welcome email for someone who makes an account (never for people added or imported in the dashboard).
+ *  Laid out like an article email: date line, heading with the teal divider, the message, then the newest articles. */
+export function welcomeEmail(w: { subject: string; heading: string; body: string }, name?: string | null, latest: { title: string; subtitle: string; slug: string; section: string }[] = []) {
   const heading = fillName(w.heading, name), body = fillName(w.body, name);
-  const paras = standingHtml(body).map(p => `<p style="margin:0 0 14px">${p}</p>`).join('');
+  const paras = standingHtml(body).map(p => `<p style="margin:0 0 18px">${p.replace(/<a /g, '<a style="color:#0e6462" ')}</p>`).join('');
+  const date = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Asia/Jerusalem' });
+  const list = latest.length ? `<div style="margin:34px 0 0;border-top:2px solid #0e6462;padding-top:18px">
+<p style="font:600 13px Arial,sans-serif;color:#0e6462;letter-spacing:.04em;text-transform:uppercase;margin:0 0 14px">Latest from The Trogon</p>
+${latest.map(a => `<div style="margin:0 0 18px"><a href="${SITE.url}/a/${a.slug}" style="font:bold 20px/1.3 Merriweather,Georgia,serif;color:#000;text-decoration:none">${esc(a.title)}</a>${a.subtitle ? `<p style="margin:4px 0 0;font-size:16px;line-height:1.45;color:#555">${esc(a.subtitle)}</p>` : ''}</div>`).join('')}</div>` : '';
   return {
     subject: fillName(w.subject, name),
-    html: emailLayout(`<h1 style="font-size:26px;margin:0 0 14px">${esc(heading)}</h1>${paras}
-<p style="margin:22px 0 6px"><a href="${SITE.url}" style="display:inline-block;background:#0e6462;color:#fff;text-decoration:none;font:600 16px Arial,sans-serif;padding:13px 26px">Start reading</a></p>`),
-    text: `${heading}\n\n${body.split(/\r?\n/).filter(l => l.trim()).join('\n\n').replace(/\*\*/g, '').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')}\n\nStart reading: ${SITE.url}\n`,
+    html: emailLayout(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border-bottom:2px solid #0e6462"><tr><td style="font:bold 14px Georgia,serif;color:#111;padding:0 0 8px 6px">${date}</td><td style="font:bold 14px Georgia,serif;color:#111;padding:0 6px 8px 0;text-align:right">Welcome</td></tr></table>
+<h1 style="font:bold 32px/1.18 Merriweather,Georgia,serif;margin:0 0 10px;color:#000">${esc(heading)}</h1>
+<div style="border-top:2px solid #0e6462;margin:16px 0 22px"></div>${paras}${list}
+<p style="margin:30px 0 0"><a href="${SITE.url}" style="display:inline-block;background:#0e6462;color:#fff;text-decoration:none;font:600 15px Arial,sans-serif;padding:12px 22px">Start reading</a></p>`),
+    text: `${heading}\n\n${body.split(/\r?\n/).filter(l => l.trim()).join('\n\n').replace(/\*\*/g, '').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')}${latest.length ? `\n\nLatest from The Trogon:\n${latest.map(a => `- ${a.title}: ${SITE.url}/a/${a.slug}`).join('\n')}` : ''}\n\nStart reading: ${SITE.url}\n`,
   };
 }
 
