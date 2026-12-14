@@ -14,7 +14,14 @@ export type EditorPost = {
   send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; display_date: string | null; extra_sections: string[]; cover_credit: string | null; issue_number: number | null;
 };
 type Meta = Pick<EditorPost, 'title' | 'subtitle' | 'section' | 'slug' | 'cover_image' | 'cover_caption' | 'seo_title' | 'seo_description' | 'social_image' | 'send_email' | 'send_push' | 'paid_only' | 'display_date' | 'extra_sections' | 'cover_credit' | 'issue_number'>;
-type Props = { post: EditorPost; sections: { slug: string; name: string }[]; emailCount: number; paidEnabled: boolean; emailReady: boolean; siteUrl: string };
+export type Audience = { everything: boolean; account: boolean; secs: string[] | null; n: number }[];
+/** Who the article email will go to: everyone on all emails, plus people who follow one of its sections. */
+function audienceFor(a: Audience, sections: string[]) {
+  let total = 0, accounts = 0;
+  for (const g of a) if (g.everything || (g.secs ?? []).some(s => sections.includes(s))) { total += g.n; if (g.account) accounts += g.n; }
+  return { total, accounts, listOnly: total - accounts };
+}
+type Props = { post: EditorPost; sections: { slug: string; name: string }[]; audience: Audience; paidEnabled: boolean; emailReady: boolean; siteUrl: string };
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
 
 /* ---------- Toolbar ---------- */
@@ -75,7 +82,7 @@ function Grow({ className, value, onChange, placeholder, label }: { className: s
   return <textarea ref={r} className={className} rows={1} value={value} placeholder={placeholder} aria-label={label} onChange={e => onChange(e.target.value.replace(/\n/g, ' '))} />;
 }
 
-export function PostEditor({ post, sections, emailCount, paidEnabled, emailReady, siteUrl }: Props) {
+export function PostEditor({ post, sections, audience, paidEnabled, emailReady, siteUrl }: Props) {
   const router = useRouter();
   const [meta, setMeta] = useState<Meta>({
     title: post.title, subtitle: post.subtitle, section: post.section, slug: post.slug.startsWith('draft-') ? '' : post.slug,
@@ -193,7 +200,7 @@ export function PostEditor({ post, sections, emailCount, paidEnabled, emailReady
         metaRef.current = { ...metaRef.current, display_date: date }; setMeta(m => ({ ...m, display_date: date }));
         const j = await doSave('manual'); if (j) { setError(null); setPanel(null); router.refresh(); }
       }} />}
-      {panel === 'publish' && <PublishModal {...{ post, meta, set, emailCount, emailReady, siteUrl }} leadImage={editor?.getHTML().match(/<img[^>]*src="([^"]+)"/)?.[1] ?? null} close={() => setPanel(null)} save={doSave}
+      {panel === 'publish' && <PublishModal {...{ post, meta, set, audience, emailReady, siteUrl }} leadImage={editor?.getHTML().match(/<img[^>]*src="([^"]+)"/)?.[1] ?? null} close={() => setPanel(null)} save={doSave}
         onDone={(st, s) => { setStatus(st); setPanel(null); if (st === 'published') window.location.href = `/a/${s}`; else router.refresh(); }} />}
     </div>
   );
@@ -265,8 +272,8 @@ function HistoryDrawer({ postId, close, onRestore }: { postId: number; close: ()
 }
 
 /* ---------- Publish ---------- */
-function PublishModal({ post, meta, set, emailCount, emailReady, siteUrl, leadImage, close, save, onDone }: {
-  post: EditorPost; meta: Meta; set: <K extends keyof Meta>(k: K, v: Meta[K]) => void; emailCount: number; emailReady: boolean; siteUrl: string; leadImage: string | null;
+function PublishModal({ post, meta, set, audience, emailReady, siteUrl, leadImage, close, save, onDone }: {
+  post: EditorPost; meta: Meta; set: <K extends keyof Meta>(k: K, v: Meta[K]) => void; audience: Audience; emailReady: boolean; siteUrl: string; leadImage: string | null;
   close: () => void; save: (r: 'manual') => Promise<any>; onDone: (s: 'published' | 'scheduled', slug: string) => void;
 }) {
   const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -295,6 +302,7 @@ function PublishModal({ post, meta, set, emailCount, emailReady, siteUrl, leadIm
     if (!r.ok) { setMsg(j.error || 'Something went wrong.'); return; }
     onDone(j.status, j.slug);
   };
+  const aud = audienceFor(audience, [meta.section, ...meta.extra_sections]);
   const test = async () => { setMsg('Sending test…'); const r = await fetch(`/api/admin/posts/${post.id}/test-email`, { method: 'POST' }); const j = await r.json(); setMsg(r.ok ? `Test email sent to ${j.to}.` : j.error); };
   return (
     <div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && close()}>
@@ -322,7 +330,7 @@ function PublishModal({ post, meta, set, emailCount, emailReady, siteUrl, leadIm
         {backdated ? <div className="notice" style={{ marginTop: 16 }}>Dated {new Date(earlier + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Backdated articles don’t send an email.</div> :
         <div style={{ borderTop: '1px solid var(--rule)', margin: '16px 0 0', paddingTop: 14 }}>
           <label className="check"><input type="checkbox" checked={meta.send_email && !emailed} disabled={emailed} onChange={e => set('send_email', e.target.checked)} />
-            <span>{emailed ? 'Already emailed to readers' : <>Email it to <strong>{emailCount.toLocaleString()}</strong> reader{emailCount === 1 ? '' : 's'} with accounts</>}{!emailReady && !emailed && <><br /><span className="help">Email sending isn’t connected yet, so this is only logged on the server.</span></>}</span></label>
+            <span>{emailed ? 'Already emailed to readers' : <>Email it to <strong>{aud.total.toLocaleString()}</strong> email address{aud.total === 1 ? '' : 'es'}<br /><span className="help" style={{ margin: 0 }}>{aud.accounts.toLocaleString()} with accounts · {aud.listOnly.toLocaleString()} on the email list only</span></>}{!emailReady && !emailed && <><br /><span className="help">Email sending isn’t connected yet, so this is only logged on the server.</span></>}</span></label>
           <button type="button" className="abtn" onClick={test}>Send me a test email</button>
         </div>}
         {msg && <div className="notice" style={{ marginTop: 14 }}>{msg}</div>}
