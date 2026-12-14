@@ -82,6 +82,43 @@ function Grow({ className, value, onChange, placeholder, label }: { className: s
   return <textarea ref={r} className={className} rows={1} value={value} placeholder={placeholder} aria-label={label} onChange={e => onChange(e.target.value.replace(/\n/g, ' '))} />;
 }
 
+function imageFiles(dt: DataTransfer | null | undefined) {
+  const fs = dt ? [...dt.files].filter(f => f.type.startsWith('image/')) : [];
+  // text copied from a document also carries a picture of it on some systems; only treat it as an image paste when there's no text
+  if (!fs.length || (dt!.getData('text/plain') || dt!.getData('text/html'))) return null;
+  return fs;
+}
+async function insertImageFiles(view: import('@tiptap/pm/view').EditorView, fs: File[]) {
+  for (const f of fs) {
+    try { const r = await upload(f); const n = view.state.schema.nodes.figure.create({ src: r.url, alt: '' }); view.dispatch(view.state.tr.replaceSelectionWith(n)); }
+    catch (e: any) { alert(e.message); }
+  }
+}
+/** Pictures pasted in as part of copied text (from Word, Google Docs or a web page) arrive as data inside the article.
+    Upload each one and swap in its link, so the draft stays small enough to save. */
+async function hostInlineImages(editor: Editor) {
+  const inline = (src?: string | null) => !!src && /^(data|blob):/.test(src);
+  const srcs = new Set<string>();
+  editor.state.doc.descendants(n => {
+    if (n.type.name === 'figure' && inline(n.attrs.src)) srcs.add(n.attrs.src);
+    if (n.type.name === 'gallery') for (const im of n.attrs.images ?? []) if (inline(im.src)) srcs.add(im.src);
+  });
+  if (!srcs.size) return;
+  const map = new Map<string, string>();
+  for (const src of srcs) {
+    const blob = await (await fetch(src)).blob();
+    const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+    map.set(src, (await upload(new File([blob], `pasted.${ext}`, { type: blob.type || 'image/png' }))).url);
+  }
+  const tr = editor.state.tr;
+  editor.state.doc.descendants((n, pos) => {
+    if (n.type.name === 'figure' && map.has(n.attrs.src)) tr.setNodeMarkup(pos, undefined, { ...n.attrs, src: map.get(n.attrs.src) });
+    if (n.type.name === 'gallery' && (n.attrs.images ?? []).some((im: any) => map.has(im.src)))
+      tr.setNodeMarkup(pos, undefined, { ...n.attrs, images: n.attrs.images.map((im: any) => ({ ...im, src: map.get(im.src) ?? im.src })) });
+  });
+  if (tr.docChanged) editor.view.dispatch(tr);
+}
+
 export function PostEditor({ post, sections, audience, paidEnabled, emailReady, siteUrl }: Props) {
   const router = useRouter();
   const [meta, setMeta] = useState<Meta>({
@@ -104,7 +141,12 @@ export function PostEditor({ post, sections, audience, paidEnabled, emailReady, 
     extensions: extensions('Write your article… Paste from Google Docs keeps bold, italics, headings and links.'),
     content: post.content_json || post.content_html || '',
     immediatelyRender: false,
-    editorProps: { attributes: { class: 'prose tiptap', 'aria-label': 'Article body' } },
+    editorProps: {
+      attributes: { class: 'prose tiptap', 'aria-label': 'Article body' },
+      // a picture pasted or dropped in as a file is uploaded, never saved inside the article itself
+      handlePaste: (view, e) => imageFiles(e.clipboardData) ? (insertImageFiles(view, imageFiles(e.clipboardData)!), true) : false,
+      handleDrop: (view, e) => { const fs = imageFiles((e as DragEvent).dataTransfer); if (!fs) return false; insertImageFiles(view, fs); return true; },
+    },
     onUpdate: () => scheduleRef.current(),
   });
 
@@ -113,9 +155,13 @@ export function PostEditor({ post, sections, audience, paidEnabled, emailReady, 
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     if (inflight.current) await inflight.current.catch(() => {});
     setSave('saving');
+    try { await hostInlineImages(editor); } catch (e: any) { setSave('error'); setError(e.message); return null; }
     const body = { ...metaRef.current, content_json: editor.getJSON(), content_html: editor.getHTML(), reason };
     const p = fetch(`/api/admin/posts/${post.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Save failed'); return j; });
+      .then(async r => {
+        if (r.status === 413) throw new Error('The draft is too big to save. This usually means a picture was pasted in. Remove it and add it with the Image button.');
+        const j = await r.json().catch(() => ({ error: `Save failed (${r.status}). Try again in a moment.` }));
+        if (!r.ok) throw new Error(j.error || 'Save failed'); return j; });
     inflight.current = p;
     try { const j = await p; setSave('saved'); setSavedAt(j.updated_at); setSlug(j.slug); setError(null); return j; }
     catch (e: any) { setSave('error'); setError(e.message); return null; }
