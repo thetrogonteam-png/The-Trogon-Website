@@ -65,10 +65,11 @@ export async function requestPasswordReset(_: FormState, fd: FormData): Promise<
   const email = String(fd.get('email') || '').trim().toLowerCase();
   if (!isEmail(email)) return { error: 'Enter a valid email address.' };
   if (!allow(`reset:${email}`, 3, 30 * 60_000)) return { error: 'Too many requests. Wait a little while.' };
-  const u = await one<{ id: number }>(`SELECT id FROM users WHERE email=$1 AND NOT banned`, [email]);
+  const u = await one<{ id: number; password_hash: string | null }>(`SELECT id, password_hash FROM users WHERE email=$1 AND NOT banned`, [email]);
   if (u) {
     const token = await createLoginToken(email, 'reset');
-    await sendOne({ to: email, ...loginEmail(`${SITE.url}/reset?t=${token}`, 'reset') });
+    // someone on the email list without an account yet gets a link to finish making one
+    await sendOne({ to: email, ...loginEmail(`${SITE.url}/reset?t=${token}`, u.password_hash ? 'reset' : 'finish') });
   }
   return { ok: true, message: `If ${email} has an account, we've sent a reset link.` };
 }
@@ -79,11 +80,16 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
   if (password.length < 8) return { error: 'Use at least 8 characters.' };
   const t = await consumeLoginToken(token, 'reset');
   if (!t) return { error: 'This reset link has expired or was already used. Request a new one.' };
-  const u = await one<{ id: number }>(`UPDATE users SET password_hash=$2 WHERE email=$1 RETURNING id`, [t.email, await hashPassword(password)]);
-  if (!u) return { error: 'Account not found.' };
-  await q(`DELETE FROM sessions WHERE user_id=$1`, [u.id]);
-  await createSession(u.id, { verified: true });
-  redirect('/account?reset=1');
+  const before = await one<{ id: number; name: string | null; had: boolean }>(`SELECT id, name, password_hash IS NOT NULL AS had FROM users WHERE email=$1`, [t.email]);
+  if (!before) return { error: 'Account not found.' };
+  await q(`UPDATE users SET password_hash=$2, signed_up_at=COALESCE(signed_up_at, now()) WHERE id=$1`, [before.id, await hashPassword(password)]);
+  await q(`DELETE FROM sessions WHERE user_id=$1`, [before.id]);
+  await createSession(before.id, { verified: true });
+  if (before.had) redirect('/account?reset=1');
+  // this finished making their account: same as signing up (welcome email, then the welcome bar)
+  const w = await getSettings();
+  await sendOne({ to: t.email, ...welcomeEmail({ subject: w.welcomeSubject, heading: w.welcomeHeading, body: w.welcomeBody }, before.name, await latestForEmail()) }).catch(e => console.error('[reset] welcome email error', e));
+  redirect('/?joined=1');
 }
 
 export async function signOut() {

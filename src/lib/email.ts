@@ -64,7 +64,14 @@ ${latest.map(a => `<div style="margin:0 0 18px"><a href="${SITE.url}/a/${a.slug}
   };
 }
 
-export function loginEmail(link: string, purpose: 'login' | 'reset' | 'welcome') {
+export function loginEmail(link: string, purpose: 'login' | 'reset' | 'welcome' | 'finish') {
+  if (purpose === 'finish') return { // someone on the email list asked to set a password: it finishes making their account
+    subject: 'Finish setting up your Trogon account',
+    html: emailLayout(`<h1 style="font-size:26px;margin:0 0 12px">Finish setting up your account</h1><p style="margin:0 0 22px">Choose a password to finish setting up your Trogon account. The link expires in an hour.</p>
+<p><a href="${esc(link)}" style="display:inline-block;background:#0e6462;color:#fff;text-decoration:none;font:600 16px Arial,sans-serif;padding:13px 26px">Choose a password</a></p>
+<p style="font:13px Arial,sans-serif;color:#666">If you didn't ask for this, you can ignore this email.</p>`),
+    text: `Finish setting up your account\n\nChoose a password to finish setting up your Trogon account. The link expires in an hour.\n\n${link}\n`,
+  };
   const title = purpose === 'reset' ? 'Set your password' : purpose === 'welcome' ? 'Welcome to The Trogon' : 'Sign in to The Trogon';
   const lead = purpose === 'reset' ? 'Use the button below to choose a new password. The link expires in an hour.'
     : purpose === 'welcome' ? 'Welcome to The Trogon. You can now read the full archive, and new articles will arrive in this inbox. Please confirm your email address.'

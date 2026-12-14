@@ -1,5 +1,7 @@
 'use client';
 import { Node, Extension, mergeAttributes } from '@tiptap/core';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Slice, Fragment, type Node as PMNode, type Schema } from '@tiptap/pm/model';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
@@ -103,10 +105,50 @@ export const SIGN_OFF_JSON = { type: 'signOff', content: [
   { type: 'paragraph', content: [{ type: 'text', text: 'The Trogon' }] },
 ] };
 
+const INDENT = '\u00a0\u00a0\u00a0';
+/** Gives a pasted paragraph exactly three spaces at the start (replacing any spaces or tabs it came with). */
+function indentParagraph(p: PMNode, schema: Schema): PMNode {
+  if (!p.textContent.trim()) return p;
+  const kids: PMNode[] = []; let trimmed = false;
+  p.forEach(child => {
+    if (!trimmed && child.isText) {
+      const t = child.text!.replace(/^[\s\u00a0\t]+/, ''); trimmed = t.length > 0 || trimmed;
+      if (t) kids.push(schema.text(t, child.marks)); return;
+    }
+    if (!trimmed && !child.isText) trimmed = true;
+    kids.push(child);
+  });
+  return p.type.create(p.attrs, [schema.text(INDENT), ...kids], p.marks);
+}
+
 /** Pressing Enter in a normal paragraph starts the next one with a three-space indent, like the print layout.
-    (The first paragraph isn't indented.) */
+    (The first paragraph isn't indented.) Pasted text: every normal paragraph gets the indent, including the first.
+    Headings, quotes, lists and boxes are left alone. */
 export const ParagraphIndent = Extension.create({
   name: 'paragraphIndent', priority: 1000,
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      key: new PluginKey('pasteIndent'),
+      props: {
+        transformPasted: (slice, view) => {
+          // only when the paste is whole paragraphs, or lands at the start of an empty line (not a few words mid-sentence)
+          const { $from } = view.state.selection;
+          const blocks: PMNode[] = []; slice.content.forEach(n => blocks.push(n));
+          const allInline = blocks.every(n => n.isInline);
+          if (allInline) {
+            const atEmptyLine = $from.parent.type.name === 'paragraph' && $from.depth === 1 && !$from.parent.textContent.trim();
+            if (!atEmptyLine || !blocks.some(n => n.isText && n.text!.trim())) return slice;
+            const para = indentParagraph(view.state.schema.nodes.paragraph.create(null, blocks), view.state.schema);
+            return new Slice(para.content, slice.openStart, slice.openEnd);
+          }
+          // if the first pasted paragraph joins text already on the line, it isn't a new paragraph: leave it
+          const joinsText = slice.openStart > 0 && $from.parent.type.name === 'paragraph' && $from.parentOffset > 0;
+          const mapped = blocks.map((n, i) => (n.type.name === 'paragraph' && !(i === 0 && joinsText) ? indentParagraph(n, view.state.schema) : n));
+          return new Slice(Fragment.from(mapped), slice.openStart, slice.openEnd);
+        },
+      },
+    })];
+  },
   addKeyboardShortcuts() {
     return {
       Enter: ({ editor }) => {
