@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { makeScene, drawGround, drawUnder, drawOver, tileColor, tilePattern, type Scene } from './msScenes';
+import { makeScene, drawGround, drawLive, makeTile, numColor, type Scene } from './msScenes';
 
 /* Minesweeper in paper cut-out scenery that changes every game. Iraq (easy: desert and highway, roadside bombs) ·
    Strait of Hormuz (medium: open sea and rocky coast, sea mines) · Syria (hard: ruined town and farmland, landmines).
@@ -16,8 +16,8 @@ const LEVELS: Record<Lvl, { name: string; level: string; mult: number; hazard: s
   syria: { name: 'Syria', level: 'Hard', mult: 3, hazard: 'landmine', desk: { cols: 30, rows: 16, mines: 99 }, phone: { cols: 14, rows: 20, mines: 55 }, par: [900, 600] },
 };
 const TOP = 58, PAD = 14, MENU_W = 520, MENU_H = 580;
-const NUM = ['', '#1f5fbf', '#2e7d32', '#c62828', '#283593', '#8d2a1a', '#00838f', '#222222', '#6d6d6d'];
-const NUM_N = ['', '#7fb2ff', '#7fd68a', '#ff8a80', '#a5b4ff', '#ffab91', '#80deea', '#eeeeee', '#bdbdbd'];
+/** The menu shows a sample board in the middle of the scene. */
+const MENU_BOARD = { cols: 9, rows: 10, cell: 40 };
 
 /* ---------- helpers ---------- */
 function mix(a: string, b: string, t: number) {
@@ -123,6 +123,7 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
   const sound = useRef<ReturnType<typeof makeSound> | null>(null);
   const grain = useRef<HTMLCanvasElement | null>(null);
   const groundArt = useRef<Record<string, HTMLCanvasElement>>({});
+  const tileArt = useRef<Record<string, ReturnType<typeof makeTile>>>({});
   const menuScenes = useRef<Partial<Record<Lvl, Scene>>>({});
   const reduced = useRef(false);
   const g = useRef({
@@ -149,9 +150,11 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
     const ph = window.innerWidth < 700; g.current.phone = ph; setPhone(ph);
     const cfg = ph ? LEVELS[l].phone : LEVELS[l].desk;
     const avail = Math.min(wrapEl.current?.parentElement?.clientWidth || window.innerWidth, 960) - (ph ? 0 : 8);
-    const pref = ph ? 40 : l === 'iraq' ? 48 : 32;
-    const cell = Math.max(ph ? 20 : 22, Math.min(pref, Math.floor((avail - PAD * 2) / cfg.cols)));
-    return { cfg, cell, W: cfg.cols * cell + PAD * 2, H: TOP + cfg.rows * cell + PAD, ph };
+    // the scenic border is slim on phones (about one square) and wide on computers (about three)
+    const pref = ph ? 40 : l === 'iraq' ? 48 : 34, ratio = ph ? 1 : 3;
+    const cell = Math.max(ph ? 20 : 22, Math.min(pref, Math.floor(avail / (cfg.cols + ratio * 2))));
+    const B = ph ? Math.max(16, Math.round(cell * 0.9)) : Math.max(56, Math.min(120, Math.round(cell * ratio)));
+    return { cfg, cell, B, W: cfg.cols * cell + B * 2, H: TOP + cfg.rows * cell + B * 2, ph };
   };
 
   /* ---------- rules ---------- */
@@ -235,10 +238,10 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
 
   const start = useCallback((l: Lvl) => {
     const s = g.current, L = layout(l), n = L.cfg.cols * L.cfg.rows;
-    Object.assign(s, { mode: 'play' as Mode, lvl: l, cfg: L.cfg, cell: L.cell, W: L.W, H: L.H, bx: PAD, by: TOP,
+    Object.assign(s, { mode: 'play' as Mode, lvl: l, cfg: L.cfg, cell: L.cell, W: L.W, H: L.H, bx: L.B, by: TOP + L.B,
       mine: new Uint8Array(n), open: new Uint8Array(n), mark: new Uint8Array(n), adj: new Uint8Array(n), openAt: new Float32Array(n), boomAt: new Float32Array(n).fill(-1),
       placed: false, started: 0, elapsed: 0, opened: 0, points: 0, flags: 0, hit: -1, bursts: [], shake: 0, hover: -1 });
-    s.scene = makeScene(l, L.W, L.H, { bx: PAD, by: TOP, bw: L.cfg.cols * L.cell, bh: L.cfg.rows * L.cell, cell: L.cell }); groundArt.current = {};
+    s.scene = makeScene(l, L.W, L.H, { bx: L.B, by: TOP + L.B, bw: L.cfg.cols * L.cell, bh: L.cfg.rows * L.cell, cell: L.cell, top: TOP }); groundArt.current = {};
     grain.current = makeGrain(L.W, L.H);
     setLvl(l); setDims({ W: L.W, H: L.H }); setMode('play'); setFlagMode(false); setPeek(false);
     if (L.ph) setTimeout(() => wrapEl.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
@@ -264,55 +267,60 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.save();
       if (s.shake > 0.3) ctx.translate((Math.random() - .5) * s.shake, (Math.random() - .5) * s.shake);
-      // the scenery: still ground (drawn once per game and per day/night), then what moves on it
-      let sc = s.mode === 'menu' ? menuScenes.current[lv] : s.scene;
-      if (!sc || sc.W !== s.W) { sc = makeScene(lv, s.W, s.H, { bx: 0, by: TOP, bw: s.W, bh: s.H - TOP, cell: 30 }, { iraq: 11, hormuz: 22, syria: 37 }[lv]); if (s.mode === 'menu') menuScenes.current[lv] = sc; else s.scene = sc; }
+      // the scenery: border picture and the board's ground (drawn once per game and per day/night), then what moves in the border
+      const menu = s.mode === 'menu';
+      let sc = menu ? menuScenes.current[lv] : s.scene;
+      if (!sc || sc.W !== s.W) {
+        const mb = { bx: s.W / 2, by: (s.H + TOP) / 2, bw: 0, bh: 0, cell: 40, top: TOP }; // the menu shows the scene alone
+        sc = makeScene(lv, s.W, s.H, menu ? mb : { bx: s.bx, by: s.by, bw: s.cfg.cols * s.cell, bh: s.cfg.rows * s.cell, cell: s.cell, top: TOP }, menu ? { iraq: 11, hormuz: 22, syria: 37 }[lv] : undefined);
+        if (menu) menuScenes.current[lv] = sc; else s.scene = sc;
+      }
       const gk = `${sc.lvl}-${sc.seed}-${s.W}x${s.H}-${nightKey}`;
-      if (!groundArt.current[gk]) { const c = makeCanvas(s.W * dpr, s.H * dpr), x = c.getContext('2d')!; x.scale(dpr, dpr); drawGround(x, sc, nightKey ? 0.8 : 0); groundArt.current[gk] = c; }
+      if (!groundArt.current[gk]) { const c = makeCanvas(s.W * dpr, s.H * dpr), x = c.getContext('2d')!; x.scale(dpr, dpr); drawGround(x, sc, nightKey ? 0.85 : 0); groundArt.current[gk] = c; }
       ctx.drawImage(groundArt.current[gk], 0, 0, s.W, s.H);
-      drawUnder(ctx, sc, n, s.t, f);
+      drawLive(ctx, sc, n, s.t, f);
 
-      if (s.mode !== 'menu') {
-        const { cols, rows } = s.cfg, C = s.cell, bx = s.bx, by = s.by, total = cols * rows;
-        const edge = n > 0.5 ? 'rgba(0,0,0,.45)' : 'rgba(60,40,20,.28)';
-        // board frame
-        ctx.save(); shadow(ctx, 10, 0, 4); ctx.fillStyle = 'rgba(0,0,0,0.001)'; ctx.fillRect(bx, by, cols * C, rows * C); ctx.restore();
+      if (!menu) {
+        const cols = menu ? MENU_BOARD.cols : s.cfg.cols, rows = menu ? MENU_BOARD.rows : s.cfg.rows, C = menu ? MENU_BOARD.cell : s.cell;
+        const bx = sc.bx, by = sc.by, total = cols * rows;
+        const tk = `${lv}-${C}-${nightKey}-${dpr}`; const tile = (tileArt.current[tk] ??= makeTile(lv, C, nightKey, dpr));
+        const face = (C - 2.5 - tile.d) / 2 + 1; // middle of a tile's top face
+        const setFont = (k: number) => { ctx.font = `900 ${Math.round(C * k)}px Merriweather, Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; };
         for (let i = 0; i < total; i++) {
           const x = bx + (i % cols) * C, y = by + Math.floor(i / cols) * C;
-          if (s.open[i]) {
-            const k = Math.min(1, Math.max(0, (now - s.openAt[i]) / 160));
-            // opened: the scenery shows through a thin wash
-            ctx.fillStyle = n > 0.5 ? 'rgba(10,10,24,0.28)' : 'rgba(255,252,245,0.3)'; ctx.fillRect(x, y, C, C);
-            ctx.strokeStyle = n > 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(90,70,40,.12)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, C - 1, C - 1);
-            if (k < 1) { // the paper square lifting off
-              ctx.save(); ctx.globalAlpha = 1 - k; ctx.translate(x + C / 2, y + C / 2 - k * C * 0.3); ctx.rotate(k * 0.6); ctx.scale(1 - k * 0.3, 1 - k * 0.3);
-              ctx.fillStyle = tileColor(sc, x + C / 2, y + C / 2, n); ctx.fillRect(-C / 2 + 1, -C / 2 + 1, C - 2, C - 2); ctx.restore();
-            }
+          if (!menu && s.open[i]) {
             if (s.mine[i] && (s.mode === 'lost' || s.mode === 'won')) {
-              if (i === s.hit) { ctx.fillStyle = 'rgba(214,58,44,.55)'; ctx.fillRect(x, y, C, C); }
+              if (i === s.hit) { ctx.fillStyle = 'rgba(214,58,44,.5)'; ctx.fillRect(x, y, C, C); }
               if (s.mark[i] === 1) drawFlag(ctx, x + C / 2, y + C / 2, C, n); else drawHazard(ctx, lv, x + C / 2, y + C / 2, C, n, s.t);
-            } else if (s.adj[i] && k > 0.3) {
-              ctx.font = `900 ${Math.round(C * 0.58)}px Merriweather, Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-              ctx.lineWidth = Math.max(3, C * 0.14); ctx.strokeStyle = n > 0.5 ? 'rgba(14,14,28,.9)' : 'rgba(255,252,244,.95)'; ctx.strokeText(String(s.adj[i]), x + C / 2, y + C / 2 + C * 0.04);
-              ctx.fillStyle = (n > 0.5 ? NUM_N : NUM)[s.adj[i]]; ctx.fillText(String(s.adj[i]), x + C / 2, y + C / 2 + C * 0.04);
+            } else if (s.adj[i] && now - s.openAt[i] > 90) {
+              setFont(0.6); const tx = x + C / 2, ty = y + C / 2 + C * 0.04, txt = String(s.adj[i]);
+              ctx.fillStyle = n > 0.5 ? 'rgba(0,0,0,.45)' : 'rgba(80,50,20,.18)'; ctx.fillText(txt, tx + 0.5, ty + Math.max(1, C * 0.04)); // paper shadow
+              ctx.fillStyle = numColor(lv, s.adj[i], n); ctx.fillText(txt, tx, ty);
             }
-          } else {
-            // a paper square with a soft edge underneath
-            const v = ((i * 2654435761) >>> 0) % 7 / 100;
-            ctx.fillStyle = edge; ctx.fillRect(x + 1.5, y + 2.5, C - 2, C - 2);
-            const hov = i === s.hover && s.mode === 'play', pr = i === s.press && s.mode === 'play';
-            ctx.fillStyle = tileColor(sc, x + C / 2, y + C / 2, n); ctx.fillRect(x + 1, y + 1 + (pr ? 1 : 0), C - 2.5, C - 2.5);
-            const shade = v + (pr ? 0.08 : 0) - (hov ? 0.05 : 0);
-            ctx.fillStyle = shade >= 0 ? `rgba(0,0,0,${shade})` : `rgba(255,255,255,${-shade * 2})`; ctx.fillRect(x + 1, y + 1 + (pr ? 1 : 0), C - 2.5, C - 2.5);
-            if (!s.mark[i]) tilePattern(ctx, sc, x, y, C, n, i);
-            if (!pr) { ctx.fillStyle = n > 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.55)'; ctx.fillRect(x + 1, y + 1, C - 2.5, 2); ctx.fillRect(x + 1, y + 1, 2, C - 2.5); }
-            if (s.mark[i] === 1) drawFlag(ctx, x + C / 2, y + C / 2, C, n);
-            else if (s.mark[i] === 2) { ctx.fillStyle = mix('#0e6462', '#4fb3ae', n); ctx.font = `900 ${Math.round(C * 0.55)}px Merriweather, Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', x + C / 2, y + C / 2 + 1); }
-            if (s.mode === 'lost' && s.mark[i] === 1 && !s.mine[i]) { ctx.strokeStyle = '#d63a2c'; ctx.lineWidth = Math.max(2, C * 0.08); ctx.beginPath(); ctx.moveTo(x + C * 0.2, y + C * 0.2); ctx.lineTo(x + C * 0.8, y + C * 0.8); ctx.moveTo(x + C * 0.8, y + C * 0.2); ctx.lineTo(x + C * 0.2, y + C * 0.8); ctx.stroke(); }
+            continue;
           }
+          const hov = !menu && i === s.hover && s.mode === 'play', pr = !menu && i === s.press && s.mode === 'play';
+          const lift = pr ? tile.d * 0.7 : hov ? -1 : 0;
+          ctx.drawImage(tile.cv, x - tile.pad, y - tile.pad + lift, C + tile.pad * 2, C + tile.pad * 2);
+          const v = ((i * 2654435761) >>> 0) % 5 / 100; // slight variation between sheets of paper
+          if (v || hov) { ctx.fillStyle = hov ? 'rgba(255,255,255,.16)' : `rgba(0,0,0,${v})`; ctx.beginPath(); ctx.roundRect(x + 1, y + 1 + lift, C - 2.5, C - 2.5 - tile.d, Math.max(2, C * 0.08)); ctx.fill(); }
+          if (menu) continue;
+          if (s.mark[i] === 1) drawFlag(ctx, x + C / 2, y + face + lift, C, n);
+          else if (s.mark[i] === 2) { setFont(0.55); ctx.fillStyle = n > 0.5 ? '#ffffff' : numColor(lv, 8, 0); ctx.fillText('?', x + C / 2, y + face + 1 + lift); }
+          if (s.mode === 'lost' && s.mark[i] === 1 && !s.mine[i]) { ctx.strokeStyle = '#d63a2c'; ctx.lineWidth = Math.max(2, C * 0.08); ctx.beginPath(); ctx.moveTo(x + C * 0.2, y + C * 0.2); ctx.lineTo(x + C * 0.8, y + C * 0.8); ctx.moveTo(x + C * 0.8, y + C * 0.2); ctx.lineTo(x + C * 0.2, y + C * 0.8); ctx.stroke(); }
+        }
+        // squares just cleared: the paper peels up and flips away
+        if (!menu) for (let i = 0; i < total; i++) {
+          if (!s.open[i] || (s.mine[i] && s.mode !== 'play')) continue;
+          const k = (now - s.openAt[i]) / 300; if (k < 0 || k >= 1) { if (k < 0) { const x = bx + (i % cols) * C, y = by + Math.floor(i / cols) * C; ctx.drawImage(tile.cv, x - tile.pad, y - tile.pad, C + tile.pad * 2, C + tile.pad * 2); } continue; }
+          const x = bx + (i % cols) * C, y = by + Math.floor(i / cols) * C, side = i % 2 ? 1 : -1, flip = Math.cos(k * Math.PI);
+          ctx.save(); ctx.globalAlpha = 1 - k * k;
+          ctx.translate(x + C / 2 + side * k * C * 0.35, y + C / 2 - k * C * 0.55 + k * k * C * 0.25); ctx.rotate(side * k * 0.9); ctx.scale(1 - k * 0.15, flip * (1 - k * 0.15));
+          ctx.drawImage(tile.cv, -C / 2 - tile.pad, -C / 2 - tile.pad, C + tile.pad * 2, C + tile.pad * 2);
+          if (flip < 0) { ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(-C / 2 + 1, -C / 2 + 1, C - 2.5, C - 2.5 - tile.d); } // the back of the paper
+          ctx.restore();
         }
       }
-      drawOver(ctx, sc, n, s.t, f);
       for (const b of s.bursts) drawBurst(ctx, b);
       // top bar
       ctx.save(); shadow(ctx, 8, 0, 3); ctx.fillStyle = mix('#fffaf0', '#262238', n); ctx.fillRect(0, 0, s.W, TOP - 8); ctx.restore();

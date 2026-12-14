@@ -741,3 +741,5 @@ a, button, .btn, .tool, .icon-btn, .field, .thumb img, .brief-item, .file-card, 
 :root[data-theme='dark'] .mark-light { display: none !important; }
 :root[data-theme='dark'] .mark-dark { display: inline-block !important; }
 :root[data-theme='dark'] .mark-dark.mark-block { display: block !important; }
+.ms .ft-overlay { padding-top: calc(10% + 8px); justify-content: flex-start; }
+.ms .ft-over { justify-content: center; }
