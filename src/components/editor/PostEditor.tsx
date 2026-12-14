@@ -340,7 +340,8 @@ function PublishModal({ post, meta, set, audience, emailReady, siteUrl, leadImag
     if (!meta.social_image) { setMsg('Add a preview image first. It’s what people see when the article is shared and on the home page.'); return; }
     if (mode === 'schedule' && new Date(when).getTime() < Date.now() + 60_000) { setMsg('Pick a time in the future.'); return; }
     setBusy(true); setMsg(null);
-    await save('manual');
+    // never publish an older saved version: if the latest changes didn't save, stop and say so
+    if (!(await save('manual'))) { setBusy(false); setMsg('Your latest changes didn’t save, so it wasn’t published. The reason is shown at the top of the editor.'); return; }
     const r = await fetch(`/api/admin/posts/${post.id}/publish`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: mode === 'backdate' ? 'now' : mode, display_date: mode === 'backdate' ? earlier : null, scheduled_at: mode === 'schedule' ? new Date(when).toISOString() : null, send_email: meta.send_email, send_push: false }) });
     if (r.ok) set('display_date', mode === 'backdate' ? earlier : null);
