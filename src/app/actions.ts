@@ -35,8 +35,10 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
   await createSession(user!.id);
   // The welcome email (edited in Dashboard → Accounts). Only people who sign up themselves get it.
   const w = await getSettings();
-  sendOne({ to: email, ...welcomeEmail({ subject: w.welcomeSubject, heading: w.welcomeHeading, body: w.welcomeBody }, name) }).catch(() => {});
-  redirect(next === '/' ? '/welcome' : `${next}${next.includes('?') ? '&' : '?'}welcome=1`);
+  // Wait for it to go out: on Vercel, work left running after the reply can be cut off.
+  await sendOne({ to: email, ...welcomeEmail({ subject: w.welcomeSubject, heading: w.welcomeHeading, body: w.welcomeBody }, name) })
+    .then(r => { if (r.failed) console.error('[signup] welcome email failed for', email); }).catch(e => console.error('[signup] welcome email error', e));
+  redirect(next);
 }
 
 /* ---------- Sign in ---------- */
@@ -91,7 +93,7 @@ export async function updateAccount(_: FormState, fd: FormData): Promise<FormSta
   const name = String(fd.get('name') || '').trim().slice(0, 80) || null;
   const pref = String(fd.get('email_pref') || 'all');
   if (!['all', 'following', 'none'].includes(pref)) return { error: 'Invalid choice.' };
-  await q(`UPDATE users SET name=$2, email_pref=$3, push_pref=$4 WHERE id=$1`, [u.id, name, pref, fd.get('push_pref') === 'on']);
+  await q(`UPDATE users SET name=$2, email_pref=$3 WHERE id=$1`, [u.id, name, pref]);
   revalidatePath('/account');
   return { ok: true, message: 'Saved.' };
 }

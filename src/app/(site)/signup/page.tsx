@@ -1,12 +1,16 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { Header } from '@/components/Header';
 import { SignupForm } from '@/components/client';
 import { currentUser, safeNext } from '@/lib/auth';
 import { Mark } from '@/components/Mark';
 export const metadata = { title: 'Sign up', description: 'Create a free account: read the full Trogon archive and get new articles by email.' };
 export default async function Signup({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const next = safeNext((await searchParams).next, '/');
+  // after signing up, people go back to the page they were on (passed as ?next=, or the page that linked here)
+  let back = (await searchParams).next;
+  if (!back) { try { const ref = new URL((await headers()).get('referer') || ''); if (ref.host === (await headers()).get('host') && !/^\/(signup|login|forgot|reset|auth)/.test(ref.pathname)) back = ref.pathname + ref.search; } catch {} }
+  const next = safeNext(back, '/');
   if (await currentUser()) redirect(next);
   return (<><Header /><main id="main" className="wrap"><div className="auth">
     <Mark className="mark-block" style={{ width: 64, display: 'block', margin: '0 auto 10px' }} />

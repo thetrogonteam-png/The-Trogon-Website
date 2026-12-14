@@ -67,7 +67,6 @@ export default async function ArticlePage({ params, searchParams }: P) {
     <Header active={post.section} />
     <main id="main" className="wrap">
       {post.status !== 'published' && <div className="notice" style={{ maxWidth: 720, margin: '20px auto 0' }}>Preview. This article is a {post.status === 'scheduled' ? `scheduled post` : 'draft'} and isn’t visible to readers. <Link href={`/admin/posts/${post.id}`}>Back to editor</Link></div>}
-      {sp.welcome && <div className="notice" style={{ maxWidth: 720, margin: '20px auto 0' }}>Welcome to The Trogon. You now have full access to the archive, and new articles will come to your inbox.</div>}
       {/* Print pages repeat the date and teal rules, like The Trogon's newsletter layout. */}
       <style>{`@media print { @page { @top-left { content: "${printDate}"; } @top-right { content: "${post.issue_number ? `Issue #${post.issue_number}` : ''}"; } } @page :first { @top-left { content: none; border: 0; } @top-right { content: none; border: 0; } } }`}</style>
       <article className="article tr">

@@ -39,7 +39,7 @@ export function ResetForm({ token }: { token: string }) {
     <Submit>Save password and sign in</Submit></form>);
 }
 
-export function AccountForm({ name, pref, push }: { name: string; pref: string; push: boolean }) {
+export function AccountForm({ name, pref }: { name: string; pref: string }) {
   const [s, a] = useActionState<FormState, FormData>(updateAccount, undefined);
   return (<form action={a} className="card"><Msg s={s} />
     <div className="form-row"><label className="lbl" htmlFor="an">Name</label><input id="an" className="field" name="name" defaultValue={name} autoComplete="name" /></div>
@@ -47,7 +47,6 @@ export function AccountForm({ name, pref, push }: { name: string; pref: string; 
     <label className="check"><input type="radio" name="email_pref" value="all" defaultChecked={pref === 'all'} /> <span>Every new article</span></label>
     <label className="check"><input type="radio" name="email_pref" value="following" defaultChecked={pref === 'following'} /> <span>Only articles in sections I follow</span></label>
     <label className="check"><input type="radio" name="email_pref" value="none" defaultChecked={pref === 'none'} /> <span>Pause emails (keep reading on the site)</span></label>
-    <label className="check" style={{ marginTop: 14 }}><input type="checkbox" name="push_pref" defaultChecked={push} /> <span>Allow push notifications on devices where I’ve turned them on</span></label>
     <Submit wide={false}>Save preferences</Submit></form>);
 }
 export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {

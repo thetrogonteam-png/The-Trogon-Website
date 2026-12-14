@@ -3,7 +3,6 @@ import { LocalTime } from '@/components/LocalTime';
 import { requireUser } from '@/lib/auth';
 import { one, q } from '@/lib/db';
 import { AccountForm, PasswordForm } from '@/components/AuthForms';
-import { PushToggle } from '@/components/client';
 import { signOut, deleteAccount } from '@/app/actions';
 import { SECTIONS } from '@/lib/config';
 
@@ -20,8 +19,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     {sp.reset && <div className="notice">Your password has been changed.</div>}
     <p style={{ margin: '-8px 0 20px', color: 'var(--muted)' }}>{u.email} · Signed up <LocalTime iso={u.created_at} /></p>
     <h2>Email and notifications</h2>
-    <AccountForm name={u.name || ''} pref={u.email_pref} push={u.push_pref} />
-    <div className="card"><p className="lbl">Push notifications on this device</p><PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY || null} /></div>
+    <AccountForm name={u.name || ''} pref={u.email_pref} />
     <h2>Sections you follow</h2>
     <div className="card">{follows.length ? follows.map(f => <Link key={f.section} href={`/s/${f.section}`} className="btn ghost small" style={{ margin: '0 6px 6px 0' }}>{SECTIONS.find(s => s.slug === f.section)?.name}</Link>) : <p style={{ margin: 0 }}>You don’t follow any sections yet. Open a section and press Follow.</p>}</div>
     <h2>Password</h2>

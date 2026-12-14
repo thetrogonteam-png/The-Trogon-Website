@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { standingHtml, fillName } from '@/lib/standing';
 
 /** Dashboard → Accounts: edit the welcome email new sign-ups get, with a live preview. */
-export function WelcomeEmailEditor({ action, subject, heading, body, saved }: {
-  action: (fd: FormData) => Promise<void>; subject: string; heading: string; body: string; saved?: boolean;
+export function WelcomeEmailEditor({ action, subject, heading, body, saved, emailReady = true }: {
+  action: (fd: FormData) => Promise<void>; subject: string; heading: string; body: string; saved?: boolean; emailReady?: boolean;
 }) {
   const [s, setS] = useState(subject), [h, setH] = useState(heading), [b, setB] = useState(body);
   const [who, setWho] = useState('Sarah Cohen');
@@ -13,6 +13,7 @@ export function WelcomeEmailEditor({ action, subject, heading, body, saved }: {
     <section className="panel welcome-ed" id="welcome">
       <h2>Welcome email</h2>
       <p className="help">Sent once to people who sign up on the site. People you add here or import are <strong>not</strong> emailed.</p>
+      {!emailReady && <div className="notice warn"><strong>Email sending isn’t connected yet,</strong> so no welcome emails are going out. Add your Resend key (RESEND_API_KEY) in Vercel to turn it on. Settings shows the status under “Connections”.</div>}
       {saved && <div className="notice">Welcome email saved.</div>}
       <div className="welcome-grid">
         <form action={action}>

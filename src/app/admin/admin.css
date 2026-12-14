@@ -315,3 +315,5 @@
 .wp-body p { margin: 0 0 12px; }
 .wp-body a { color: #0e6462; }
 .wp-btn { display: inline-block; background: #0e6462; color: #fff; font: 600 14px Arial, sans-serif; padding: 10px 20px; }
+.notice.warn { background: #fdf1e3; border-color: #e7b57a; color: #6b3d0c; }
+:root[data-theme="dark"] .notice.warn { background: #3a2a18; border-color: #8a5a2a; color: #f3d2a8; }

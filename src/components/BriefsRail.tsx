@@ -7,7 +7,7 @@ import { AccountTag } from './AccountTag';
 import { briefHref } from '@/lib/briefClean';
 
 export async function BriefsRail() {
-  const [briefs, s, user] = await Promise.all([latestBriefs(7), getSettings(), currentUser()]);
+  const [briefs, s, user] = await Promise.all([latestBriefs(3), getSettings(), currentUser()]);
   const [first, ...rest] = briefs;
   return (
     <aside className="rail" aria-labelledby="briefs-h">

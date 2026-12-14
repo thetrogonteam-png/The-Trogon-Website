@@ -1,20 +1,20 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/* Siege & Stack. Build the fort wall (falling blocks) while militants advance across the desert.
+/* Hold Aleppo. Defend the citadel of Aleppo: stack stone blocks (falling blocks) while militants advance on the old city.
    Every completed row draws a militant rocket that blows it up; a row in one colour makes a bigger blast and scores a bonus.
    Points come only from completed rows. Each wave has a points target: reach it before the countdown ends and the militants
-   fall back (the next wave is faster); miss it and they overrun the fort. You also lose if the blocks reach the top.
+   fall back (the next wave is faster); miss it and they overrun the citadel. You also lose if the blocks reach the top.
    Paper cut-out style to match Flapping Trogon. Drawn on a 480x760 logical canvas. */
 
-type Level = 'standard' | 'endless'; // Siege (waves of militants) or Endless (no waves: just points)
+type Level = 'standard' | 'endless'; // Defend (waves of militants) or Endless (no waves: just points)
 type Mode = 'menu' | 'ready' | 'play' | 'paused' | 'over';
 const W = 480, H = 760;
 const COLS = 10, ROWS = 20, HIDDEN = 2, CELL = 28;
 const BX = 20, BY = 172; // board top-left (visible area)
 const PX = 318, PW = 146; // side panel
 const LEVELS: Record<Level, { name: string; tag: string; colors: number; gravity: number; target: number; step: number }> = {
-  standard: { name: 'Siege', tag: '7 colours', colors: 7, gravity: 900, target: 300, step: 150 },
+  standard: { name: 'Defend the citadel', tag: '7 colours', colors: 7, gravity: 900, target: 300, step: 150 },
   endless: { name: 'Endless', tag: 'Endless · 7 colours', colors: 7, gravity: 900, target: 0, step: 0 },
 };
 /** Endless speeds up every 10 lines. */
@@ -83,7 +83,7 @@ function buildBlocks(): HTMLCanvasElement[][] {
   }));
 }
 
-/** Desert, the fort and the side cards (day + night). */
+/** The old city of Aleppo, the citadel walls and the side cards (day + night). */
 function buildScene(night: boolean) {
   const c = makeCanvas(W, H), x = c.getContext('2d')!, r = rng(night ? 9 : 5);
   const N = night ? 1 : 0, P = (d: string, n: string) => mix(d, n, N);
@@ -95,25 +95,40 @@ function buildScene(night: boolean) {
   if (!night) { x.fillStyle = '#ffd166'; x.beginPath(); x.arc(400, 38, 22, 0, Math.PI * 2); x.fill(); }
   else { const m = makeCanvas(60, 60), mx = m.getContext('2d')!; mx.fillStyle = '#f6f0dc'; mx.beginPath(); mx.arc(28, 28, 20, 0, Math.PI * 2); mx.fill(); mx.globalCompositeOperation = 'destination-out'; mx.beginPath(); mx.arc(38, 22, 17, 0, Math.PI * 2); mx.fill(); x.drawImage(m, 372, 10); }
   x.restore();
-  // far mesas
-  sheet(x, t => { t.fillStyle = P('#dc9d66', '#4b3a55'); t.beginPath(); t.moveTo(0, 80);
-    const pts: [number, number][] = [[0, 70], [40, 70], [52, 52], [118, 50], [130, 68], [200, 72], [214, 58], [250, 56], [262, 70], [330, 72], [344, 46], [420, 44], [436, 66], [480, 68]];
-    pts.forEach(([px, py]) => t.lineTo(px, py)); t.lineTo(W, 130); t.lineTo(0, 130); t.fill(); }, 8, 3);
+  // the old city of Aleppo on the horizon: flat roofs, domes and minarets (the Great Mosque's square minaret on the left)
+  sheet(x, t => {
+    t.fillStyle = P('#c99a64', '#4b3f5c');
+    t.beginPath(); t.moveTo(0, 130); t.lineTo(0, 74);
+    const roofs: [number, number][] = [[0, 74], [26, 74], [26, 68], [58, 68], [58, 72], [96, 72], [96, 66], [134, 66], [134, 71], [168, 71], [168, 64], [206, 64], [206, 70], [270, 70], [270, 65], [312, 65], [312, 71], [356, 71], [356, 67], [398, 67], [398, 72], [440, 72], [440, 66], [480, 66]];
+    roofs.forEach(([px, py]) => t.lineTo(px, py)); t.lineTo(W, 130); t.closePath(); t.fill();
+    t.fillStyle = P('#bb8a55', '#43384f');
+    for (const [cx, cy, rad] of [[78, 72, 11], [150, 71, 9], [236, 70, 13], [334, 71, 9], [420, 72, 10]] as [number, number, number][]) { t.beginPath(); t.arc(cx, cy, rad, Math.PI, 0); t.fill(); t.fillRect(cx - 1, cy - rad - 6, 2, 6); }
+    t.fillStyle = P('#c99a64', '#4b3f5c');
+    t.fillRect(40, 30, 13, 44); t.fillRect(38, 28, 17, 4); t.fillRect(42, 22, 9, 6); // square minaret
+    for (const mx of [190, 296, 462]) { t.fillRect(mx - 3, 40, 6, 32); t.beginPath(); t.moveTo(mx - 4, 40); t.lineTo(mx, 30); t.lineTo(mx + 4, 40); t.fill(); t.fillRect(mx - 5, 52, 10, 3); }
+    if (night) { t.fillStyle = 'rgba(255,214,120,.85)'; for (let i = 0; i < 26; i++) t.fillRect(8 + (i * 53) % 464, 74 + (i * 7) % 12, 2.5, 2.5); }
+  }, 8, 3);
   // dunes
   sheet(x, t => { t.fillStyle = P('#f0c588', '#5a4968'); t.beginPath(); t.moveTo(0, 96); for (let px = 0; px <= W; px += 20) t.lineTo(px, 90 + Math.sin(px * 0.018) * 8); t.lineTo(W, H); t.lineTo(0, H); t.fill(); }, 10, 4);
-  // road to the fort
-  x.fillStyle = P('#f7deb0', '#6a5878'); x.beginPath(); x.moveTo(228, 92); x.lineTo(252, 92); x.lineTo(330, 168); x.lineTo(150, 168); x.fill();
+  // the stone ramp up to the citadel gate
+  x.fillStyle = P('#efd9b0', '#6a5878'); x.beginPath(); x.moveTo(226, 92); x.lineTo(254, 92); x.lineTo(320, 168); x.lineTo(160, 168); x.fill();
   sheet(x, t => { t.fillStyle = P('#e6b273', '#4c3e5c'); t.beginPath(); t.moveTo(0, 128); for (let px = 0; px <= W; px += 20) t.lineTo(px, 124 + Math.sin(px * 0.03 + 1) * 6); t.lineTo(W, H); t.lineTo(0, H); t.fill(); }, 10, 4);
   // little paper scrub
   for (let i = 0; i < 9; i++) { const sx = 20 + r() * 440, sy = 104 + r() * 40; x.fillStyle = P('#7a9a4a', '#2c3a32'); x.beginPath(); x.ellipse(sx, sy, 6, 3, 0, 0, Math.PI * 2); x.ellipse(sx + 5, sy - 2, 4, 3, 0, 0, Math.PI * 2); x.fill(); }
-  // the fort: sandbag and concrete frame around the board
+  // the citadel: a sloped stone glacis, cut-stone walls with battlements, and two square towers
   sheet(x, t => {
-    t.fillStyle = P('#b99766', '#4a3f52'); t.fillRect(BX - 14, BY - 12, COLS * CELL + 28, ROWS * CELL + 26);
-    // sandbag rows on the parapet and sides
-    for (let px = BX - 14; px < BX + COLS * CELL + 14; px += 22) for (const yy of [BY - 18, BY - 8]) { t.fillStyle = P('#d8b47c', '#5d5068'); rr(t, px + (yy === BY - 8 ? 11 : 0) - 2, yy, 24, 12, 6); t.fill(); }
-    for (let yy = BY; yy < BY + ROWS * CELL + 8; yy += 14) for (const xx of [BX - 16, BX + COLS * CELL + 4]) { t.fillStyle = P('#d1ad74', '#574b62'); rr(t, xx, yy, 14, 12, 5); t.fill(); }
-    t.fillStyle = P('#a9a39a', '#3c3846'); t.fillRect(BX - 20, BY - 26, 22, 30); t.fillRect(BX + COLS * CELL - 2, BY - 26, 22, 30); // concrete posts
-    t.fillStyle = P('#8f897f', '#2f2c38'); t.fillRect(BX - 20, BY - 26, 22, 5); t.fillRect(BX + COLS * CELL - 2, BY - 26, 22, 5);
+    const L = BX - 16, R = BX + COLS * CELL + 16, T = BY - 12, Bm = BY + ROWS * CELL + 14;
+    t.fillStyle = P('#cbb08a', '#4a4058'); t.beginPath(); t.moveTo(L - 22, Bm + 22); t.lineTo(L, T + 40); t.lineTo(R, T + 40); t.lineTo(R + 22, Bm + 22); t.closePath(); t.fill(); // glacis
+    t.strokeStyle = P('#b69a74', '#3c3448'); t.lineWidth = 1; for (let yy = T + 60; yy < Bm + 20; yy += 18) { t.beginPath(); t.moveTo(L - 22 * ((yy - T - 40) / (Bm + 22 - T - 40)), yy); t.lineTo(R + 22 * ((yy - T - 40) / (Bm + 22 - T - 40)), yy); t.stroke(); }
+    t.fillStyle = P('#e3cfa8', '#5c5270'); t.fillRect(L, T, R - L, Bm - T); // wall
+    t.strokeStyle = P('#c6ad86', '#463e58'); t.lineWidth = 1; // ashlar courses
+    for (let yy = T + 12, k = 0; yy < Bm; yy += 12, k++) { t.beginPath(); t.moveTo(L, yy); t.lineTo(R, yy); t.stroke(); for (let xx = L + (k % 2 ? 12 : 0); xx < R; xx += 24) { t.beginPath(); t.moveTo(xx, yy - 12); t.lineTo(xx, yy); t.stroke(); } }
+    t.fillStyle = P('#e3cfa8', '#5c5270'); for (let xx = L; xx < R - 4; xx += 18) t.fillRect(xx, T - 12, 11, 12); // battlements
+    for (const tx of [L - 14, R - 22]) { // towers
+      t.fillStyle = P('#d9c39b', '#54496a'); t.fillRect(tx, T - 30, 36, 74);
+      for (let xx = tx; xx < tx + 36; xx += 12) t.fillRect(xx, T - 40, 8, 10);
+      t.fillStyle = P('#5c4a3a', '#1b1824'); t.fillRect(tx + 15, T - 12, 6, 14); // arrow slit
+    }
   }, 12, 6);
   // recessed board
   x.fillStyle = P('#5c5048', '#1d1a26'); x.fillRect(BX, BY, COLS * CELL, ROWS * CELL);
@@ -125,7 +140,7 @@ function buildScene(night: boolean) {
   for (const [y, h] of CARDS) { x.save(); shadow(x, 10, 3, 5); x.fillStyle = P('#fffaf0', '#2b2740'); rr(x, PX, y, PW, h, 6); x.fill(); x.restore(); }
   return c;
 }
-const CARDS: [number, number][] = [[164, 128], [304, 152], [468, 92], [572, 166]];
+const CARDS: [number, number][] = [[164, 128], [304, 152], [470, 166]];
 
 function makeGrain() {
   const g = makeCanvas(W, H), x = g.getContext('2d')!, r = rng(42);
@@ -143,7 +158,7 @@ function makeMilitants(wave: number, seed: number): Fighter[] {
   for (let i = 0; i < trucks; i++) out.push({ fx: 0.12 + (i + r() * 0.6) / trucks * 0.76, yj: r() * 0.3, kind: 'truck', v: 0, phase: 0 });
   return out.sort((a, b) => a.yj - b.yj);
 }
-/** Where a fighter stands when the militants are `d` of the way out (1 = horizon, 0 = at the fort). */
+/** Where a fighter stands when the militants are `d` of the way out (1 = horizon, 0 = at the citadel). */
 function placeFighter(f: Fighter, d: number) {
   const near = 1 - d, y = 104 + Math.pow(near, 1.15) * 44 + f.yj * (3 + near * 9), sc = 0.28 + near * 1.05; // feet on the dunes
   return { x: 240 + (f.fx - 0.5) * (170 + 290 * near), y, sc };
@@ -162,7 +177,7 @@ function buildMilitants(): MilSprites {
     const skin = N('#b98a62', '#5e4636'), wood = N('#7a4f2a', '#3a2614'), metal = N('#2c2c2e', '#131314'), tube = N('#55603a', '#262c1a'), head = N('#4c5a32', '#22281a');
     x.scale(SPR, SPR); x.translate(18, 44);
     const step = [0, 1, 0, -1][frame], lift = (s: number) => Math.max(0, s) * 2.2;
-    // legs and boots (walking toward the fort)
+    // legs and boots (walking toward the citadel)
     x.fillStyle = cloth; x.fillRect(-5.2, -17, 4.6, 16 - lift(step)); x.fillRect(0.6, -17, 4.6, 16 - lift(-step));
     x.fillStyle = black; x.fillRect(-6, -2.2 - lift(step), 5.6, 2.6); x.fillRect(0.4, -2.2 - lift(-step), 5.6, 2.6);
     // body, sleeves
@@ -284,7 +299,7 @@ function makeSound() {
 
 /* ============================================================ */
 type Best = Partial<Record<Level, number>>;
-export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; shareUrl: string }) {
+export function HoldAleppo({ initialBest, shareUrl }: { initialBest: Best; shareUrl: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<Mode>('menu');
   const [level, setLevel] = useState<Level>('standard');
@@ -300,7 +315,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
   const reduced = useRef(false);
   const g = useRef({
     mode: 'menu' as Mode, level: 'standard' as Level, board: [] as number[][], cur: null as Piece | null, queue: [] as Next[], bag: [] as Key[],
-    hold: null as Next | null, canHold: true, drop: 0, lockT: 0, resets: 0, soft: false,
+    drop: 0, lockT: 0, resets: 0, soft: false,
     wave: 1, waveT: 0, waveTotal: 1, score: 0, wavePts: 0, lines: 0, held: 0, attack: -1, attackLeft: 0, attackNext: 0,
     clearing: null as null | { rows: number[]; rocket: boolean[]; t: number; dur: number },
     rockets: [] as Rocket[], bursts: [] as Burst[], bits: [] as Bit[], shake: 0, flash: 0,
@@ -335,14 +350,14 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
     setResult({ score: s.score, waves: s.held, lines: s.lines, why });
     const prev = bestRef.current[s.level] ?? 0;
     if (s.score > prev) { setBest(b => ({ ...b, [s.level]: s.score })); setNewBest(true); } else setNewBest(false);
-    fetch('/api/games/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: 'siege-stack', level: s.level, score: s.score }) })
+    fetch('/api/games/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: 'hold-aleppo', level: s.level, score: s.score }) })
       .then(r => r.json()).then(j => { if (j.best != null) setBest(b => ({ ...b, [s.level]: Math.max(j.best, b[s.level] ?? 0) })); }).catch(() => {});
   }, []);
 
   const spawn = useCallback(() => {
     const s = g.current; const n = s.queue.shift()!; s.queue.push(nextPiece());
     const sz = SHAPES[n.k].n; const p: Piece = { k: n.k, r: 0, x: Math.floor((COLS - sz) / 2), y: n.k === 'I' ? 0 : 1, c: n.c };
-    s.cur = p; s.canHold = true; s.drop = 0; s.lockT = 0; s.resets = 0;
+    s.cur = p; s.drop = 0; s.lockT = 0; s.resets = 0;
     if (!fits(p)) { s.cur = null; s.shake = reduced.current ? 0 : 12; play('fall'); finish(topOut()); }
   }, [finish]);
 
@@ -380,17 +395,11 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
     for (const [kx, ky] of KICKS) { const p = { ...s.cur, r: s.cur.r + dir, x: s.cur.x + kx, y: s.cur.y + ky }; if (fits(p)) { s.cur = p; if (s.resets < 15) { s.lockT = 0; s.resets++; } play('rotate'); return; } }
   };
   const hardDrop = () => { const s = g.current; if (!s.cur) return; let n = 0; while (tryMove(0, 1)) n++; lockPiece(); };
-  const holdPiece = () => {
-    const s = g.current; if (!s.cur || !s.canHold) return;
-    const was = s.hold; s.hold = { k: s.cur.k, c: s.cur.c };
-    if (was) { const sz = SHAPES[was.k].n; s.cur = { k: was.k, r: 0, x: Math.floor((COLS - sz) / 2), y: was.k === 'I' ? 0 : 1, c: was.c }; s.drop = 0; s.lockT = 0; s.resets = 0; }
-    else spawn();
-    s.canHold = false;
-  };
+
 
   const start = useCallback((l: Level) => {
     const s = g.current;
-    Object.assign(s, { level: l, board: Array.from({ length: ROWS + HIDDEN }, () => Array(COLS).fill(0)), cur: null, bag: [], hold: null, canHold: true,
+    Object.assign(s, { level: l, board: Array.from({ length: ROWS + HIDDEN }, () => Array(COLS).fill(0)), cur: null, bag: [],
       wave: 1, waveTotal: waveSeconds(1) * 1000, waveT: waveSeconds(1) * 1000, score: 0, lines: 0, held: 0, clearing: null, rockets: [], bursts: [], bits: [],
       shake: 0, flash: 0, milSeed: Math.floor(Math.random() * 1e9), repel: -1, attack: -1, attackLeft: 0, wavePts: 0, keys: {} });
     s.queue = [nextPiece(), nextPiece(), nextPiece()];
@@ -429,10 +438,10 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
           if (s.cur && !fits({ ...s.cur, y: s.cur.y + 1 })) { s.lockT += ms; if (s.lockT > 480) lockPiece(); } else s.lockT = 0;
         }
         // the militants arrive: they fire at the top of the wall, then fall back
-        if (!endless() && s.waveT <= 0 && s.attack < 0 && s.repel < 0 && !s.clearing) { // missed the target: the militants storm the fort
+        if (!endless() && s.waveT <= 0 && s.attack < 0 && s.repel < 0 && !s.clearing) { // missed the target: the militants storm the citadel
           s.attack = 0; s.cur = null; s.attackNext = 250; play('fall');
           s.attackLeft = Math.min(14, 3 + s.board.filter(row => row.some(Boolean)).length);
-          s.banner = { text: 'The militants are storming the fort!', t: 3000 };
+          s.banner = { text: 'The militants are storming the citadel!', t: 3000 };
         }
       }
       if (s.attack >= 0 && s.mode === 'play') {
@@ -446,7 +455,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
           play('whoosh');
         }
         if (s.attackLeft <= 0 && !s.rockets.some(r => r.attack) && s.attack > 1200)
-          finish(`The militants overran the fort in wave ${s.wave}. You had ${s.wavePts.toLocaleString()} of the ${target().toLocaleString()} points needed.`);
+          finish(`The militants overran the citadel in wave ${s.wave}. You had ${s.wavePts.toLocaleString()} of the ${target().toLocaleString()} points needed.`);
       }
       if (s.repel >= 0 && s.mode === 'play') {
         s.repel += ms;
@@ -548,7 +557,7 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       // side cards
       const ink = mix('#2a2420', '#f1ead8', n), mute = mix('#8a7c6c', '#a59cb8', n);
       const title = (t: string, y: number) => { ctx.fillStyle = mute; ctx.font = '700 10.5px Merriweather, Georgia, serif'; ctx.textAlign = 'left'; ctx.fillText(t, PX + 12, y + 19); };
-      const [c1, c2, c3, c4] = CARDS;
+      const [c1, c2, c4] = CARDS;
       if (s.level === 'endless') {
         const lvl = endlessLevel(s.lines), into = s.lines % 10;
         title('ENDLESS', c1[0]);
@@ -574,8 +583,6 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       };
       title('NEXT', c2[0]);
       s.queue.forEach((p, i) => mini(p, PX + PW / 2, c2[0] + 50 + i * 38, i === 0 ? 20 : 15));
-      title('HOLD', c3[0]);
-      if (s.hold) { ctx.globalAlpha = s.canHold ? 1 : 0.45; mini(s.hold, PX + PW / 2, c3[0] + 56, 18); ctx.globalAlpha = 1; }
       title('SCORE', c4[0]);
       ctx.fillStyle = ink; ctx.font = '900 26px Merriweather, Georgia, serif'; ctx.fillText(s.score.toLocaleString(), PX + 12, c4[0] + 52);
       ctx.font = '700 11.5px Merriweather, Georgia, serif'; ctx.fillStyle = mute;
@@ -624,7 +631,6 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
       else if (k === 'ArrowUp' || k === 'x' || k === 'X') rotate(1);
       else if (k === 'z' || k === 'Z') rotate(-1);
       else if (k === ' ') hardDrop();
-      else if (k === 'c' || k === 'C' || k === 'Shift') holdPiece();
     };
     const up = (e: KeyboardEvent) => { const s = g.current; if (e.key === 'ArrowDown') s.soft = false; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') delete s.keys[e.key]; };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
@@ -663,30 +669,30 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
 
   const L = LEVELS[level];
   const shareText = level === 'endless'
-    ? `I scored ${result.score.toLocaleString()} in Siege & Stack Endless with ${result.lines} line${result.lines === 1 ? '' : 's'}. Can you beat it?`
-    : `I scored ${result.score.toLocaleString()} in Siege & Stack and cleared ${result.waves} wave${result.waves === 1 ? '' : 's'} of militants. Can you beat it?`;
+    ? `I scored ${result.score.toLocaleString()} in Hold Aleppo Endless with ${result.lines} line${result.lines === 1 ? '' : 's'}. Can you beat it?`
+    : `I scored ${result.score.toLocaleString()} in Hold Aleppo and held the citadel through ${result.waves} wave${result.waves === 1 ? '' : 's'}. Can you beat it?`;
   const enc = encodeURIComponent;
   return (
     <div className="ss">
       <div className="ft-stage ss-stage" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}>
-        <canvas ref={canvas} className="ft-canvas" tabIndex={0} aria-label="Siege & Stack game. Arrow keys move and rotate, Space drops, C holds, P pauses." />
+        <canvas ref={canvas} className="ft-canvas" tabIndex={0} aria-label="Hold Aleppo game. Arrow keys move and rotate, Space drops, P pauses." />
         <button className="ft-mute" onClick={() => { const m = !muted; setMuted(m); mutedRef.current = m; try { localStorage.setItem('games-muted', m ? '1' : '0'); } catch {} }} aria-label={muted ? 'Turn sound on' : 'Mute sound'} aria-pressed={!muted}>{muted ? '🔇' : '🔊'}</button>
         {(mode === 'play' || mode === 'paused') && <button className="ft-back ss-pause" onClick={() => pause(mode === 'play')}>{mode === 'play' ? 'Pause' : 'Resume'}</button>}
         {mode === 'menu' && (
           <div className="ft-overlay">
-            <h2>Siege &amp; Stack</h2>
-            <p>Complete rows to score (one-colour rows score a big bonus). Pick a mode:</p>
+            <h2>Hold Aleppo</h2>
+            <p>Hold the citadel: complete rows to drive back the militants (one-colour rows score a big bonus). Pick a mode:</p>
             <div className="ft-cities ss-modes">
-              <button className="ft-city ss-siege" onClick={() => start('standard')}><strong>Siege</strong><span>Waves of militants</span><small>Reach each wave’s points target before the timer runs out. Your best: {(best.standard ?? 0).toLocaleString()}</small></button>
+              <button className="ft-city ss-siege" onClick={() => start('standard')}><strong>Defend</strong><span>Waves of militants</span><small>Reach each wave’s points target before the timer runs out to drive them back. Your best: {(best.standard ?? 0).toLocaleString()}</small></button>
               <button className="ft-city ss-endless" onClick={() => start('endless')}><strong>Endless</strong><span>No waves, no militants</span><small>Just see how many points you can get. Faster every 10 lines. Your best: {(best.endless ?? 0).toLocaleString()}</small></button>
             </div>
-            <p className="ft-keys"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> rotate · <kbd>↓</kbd> faster · <kbd>Space</kbd> drop · <kbd>C</kbd> hold</p>
+            <p className="ft-keys"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> rotate · <kbd>↓</kbd> faster · <kbd>Space</kbd> drop</p>
           </div>
         )}
         {mode === 'paused' && <div className="ft-overlay ft-over"><h2>Paused</h2><div className="ft-btns"><button className="btn" onClick={() => pause(false)}>Resume</button><button className="btn ghost" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>Quit</button></div></div>}
         {mode === 'over' && (
           <div className="ft-overlay ft-over">
-            <h2>{newBest ? 'New personal best!' : level === 'endless' ? 'Game over' : 'The fort fell'}</h2>
+            <h2>{newBest ? 'New personal best!' : level === 'endless' ? 'Game over' : 'The citadel fell'}</h2>
             <p>{result.why}</p>
             <div className="ft-scores"><div><span>Score</span><strong>{result.score.toLocaleString()}</strong></div><div><span>Your best</span><strong>{(best[level] ?? result.score).toLocaleString()}</strong></div>{level === 'endless' ? <div><span>Lines</span><strong>{result.lines}</strong></div> : <div><span>Waves cleared</span><strong>{result.waves}</strong></div>}</div>
             <div className="ft-btns">
@@ -708,7 +714,6 @@ export function SiegeStack({ initialBest, shareUrl }: { initialBest: Best; share
         <button {...press(() => tryMove(1, 0), true)} aria-label="Move right">▶</button>
         <button {...press(() => { tryMove(0, 1); }, true)} aria-label="Move down">▼</button>
         <button {...press(hardDrop)} aria-label="Drop">⤓</button>
-        <button {...press(holdPiece)} aria-label="Hold piece">Hold</button>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { SubscriberActions } from '@/components/admin/SubscriberActions';
 import { deleteImportedSubscribers, saveWelcomeEmail } from '@/app/admin/actions';
 import { WelcomeEmailEditor } from '@/components/admin/WelcomeEmailEditor';
 import { getSettings } from '@/lib/settings';
+import { emailConfigured } from '@/lib/email';
 
 type U = { id: number; role: string; email: string; name: string | null; plan: string; email_pref: string; banned: boolean; source: string; created_at: string; last_seen_at: string | null; email_verified_at: string | null };
 const PER = 50;
@@ -47,7 +48,7 @@ export default async function Subscribers({ searchParams }: { searchParams: Prom
       {!rows.length && <div className="empty-state"><h3>No accounts match</h3></div>}
     </div>
     <nav className="pager" style={{ fontFamily: 'var(--sans)' }}>{page > 1 ? <Link href={qs({ page: page - 1 })}>Previous</Link> : <span />}{page * PER < total!.n ? <Link href={qs({ page: page + 1 })}>Next</Link> : <span />}</nav>
-    <WelcomeEmailEditor action={saveWelcomeEmail} subject={st.welcomeSubject} heading={st.welcomeHeading} body={st.welcomeBody} saved={sp.welcome === 'saved'} />
+    <WelcomeEmailEditor action={saveWelcomeEmail} subject={st.welcomeSubject} heading={st.welcomeHeading} body={st.welcomeBody} saved={sp.welcome === 'saved'} emailReady={emailConfigured()} />
     
   </>);
 }

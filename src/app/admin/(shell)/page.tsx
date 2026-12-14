@@ -4,7 +4,6 @@ import { q } from '@/lib/db';
 import { overview, dailyViews, dailySubs, topPosts, delta, pct } from '@/lib/adminStats';
 import { AreaChart } from '@/components/admin/AreaChart';
 import { emailConfigured } from '@/lib/email';
-import { pushConfigured } from '@/lib/push';
 import { briefApiKey } from '@/lib/settings';
 import { storageReady } from '@/lib/storage';
 
@@ -17,7 +16,6 @@ export default async function AdminHome() {
   ]);
   const setup = [
     !emailConfigured() && 'Email sending isn’t connected yet (RESEND_API_KEY). Newsletters, welcome and password-reset emails are only written to the server log.',
-    !pushConfigured() && 'Push notifications aren’t set up yet (VAPID keys).',
     !briefKey && 'Your brief script can’t post to the site yet. Create a key in Settings.',
     !storageReady() && 'Image storage isn’t connected (Cloudflare R2 settings). Image and PDF uploads won’t work until it is.',
     process.env.VERCEL && !process.env.CRON_SECRET && 'Scheduled posts need CRON_SECRET (in Vercel and in your GitHub repo secrets) to publish on time.',

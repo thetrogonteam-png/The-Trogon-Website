@@ -14,7 +14,7 @@ export type EditorPost = {
   send_email: boolean; send_push: boolean; email_sent_at: string | null; push_sent_at: string | null; paid_only: boolean; source: string; display_date: string | null; extra_sections: string[]; cover_credit: string | null; issue_number: number | null;
 };
 type Meta = Pick<EditorPost, 'title' | 'subtitle' | 'section' | 'slug' | 'cover_image' | 'cover_caption' | 'seo_title' | 'seo_description' | 'social_image' | 'send_email' | 'send_push' | 'paid_only' | 'display_date' | 'extra_sections' | 'cover_credit' | 'issue_number'>;
-type Props = { post: EditorPost; sections: { slug: string; name: string }[]; emailCount: number; pushCount: number; paidEnabled: boolean; emailReady: boolean; siteUrl: string };
+type Props = { post: EditorPost; sections: { slug: string; name: string }[]; emailCount: number; paidEnabled: boolean; emailReady: boolean; siteUrl: string };
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
 
 /* ---------- Toolbar ---------- */
@@ -75,7 +75,7 @@ function Grow({ className, value, onChange, placeholder, label }: { className: s
   return <textarea ref={r} className={className} rows={1} value={value} placeholder={placeholder} aria-label={label} onChange={e => onChange(e.target.value.replace(/\n/g, ' '))} />;
 }
 
-export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled, emailReady, siteUrl }: Props) {
+export function PostEditor({ post, sections, emailCount, paidEnabled, emailReady, siteUrl }: Props) {
   const router = useRouter();
   const [meta, setMeta] = useState<Meta>({
     title: post.title, subtitle: post.subtitle, section: post.section, slug: post.slug.startsWith('draft-') ? '' : post.slug,
@@ -193,7 +193,7 @@ export function PostEditor({ post, sections, emailCount, pushCount, paidEnabled,
         metaRef.current = { ...metaRef.current, display_date: date }; setMeta(m => ({ ...m, display_date: date }));
         const j = await doSave('manual'); if (j) { setError(null); setPanel(null); router.refresh(); }
       }} />}
-      {panel === 'publish' && <PublishModal {...{ post, meta, set, emailCount, pushCount, emailReady, siteUrl }} leadImage={editor?.getHTML().match(/<img[^>]*src="([^"]+)"/)?.[1] ?? null} close={() => setPanel(null)} save={doSave}
+      {panel === 'publish' && <PublishModal {...{ post, meta, set, emailCount, emailReady, siteUrl }} leadImage={editor?.getHTML().match(/<img[^>]*src="([^"]+)"/)?.[1] ?? null} close={() => setPanel(null)} save={doSave}
         onDone={(st, s) => { setStatus(st); setPanel(null); if (st === 'published') window.location.href = `/a/${s}`; else router.refresh(); }} />}
     </div>
   );
@@ -265,8 +265,8 @@ function HistoryDrawer({ postId, close, onRestore }: { postId: number; close: ()
 }
 
 /* ---------- Publish ---------- */
-function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, siteUrl, leadImage, close, save, onDone }: {
-  post: EditorPost; meta: Meta; set: <K extends keyof Meta>(k: K, v: Meta[K]) => void; emailCount: number; pushCount: number; emailReady: boolean; siteUrl: string; leadImage: string | null;
+function PublishModal({ post, meta, set, emailCount, emailReady, siteUrl, leadImage, close, save, onDone }: {
+  post: EditorPost; meta: Meta; set: <K extends keyof Meta>(k: K, v: Meta[K]) => void; emailCount: number; emailReady: boolean; siteUrl: string; leadImage: string | null;
   close: () => void; save: (r: 'manual') => Promise<any>; onDone: (s: 'published' | 'scheduled', slug: string) => void;
 }) {
   const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -289,7 +289,7 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
     setBusy(true); setMsg(null);
     await save('manual');
     const r = await fetch(`/api/admin/posts/${post.id}/publish`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: mode === 'backdate' ? 'now' : mode, display_date: mode === 'backdate' ? earlier : null, scheduled_at: mode === 'schedule' ? new Date(when).toISOString() : null, send_email: meta.send_email, send_push: meta.send_push }) });
+      body: JSON.stringify({ mode: mode === 'backdate' ? 'now' : mode, display_date: mode === 'backdate' ? earlier : null, scheduled_at: mode === 'schedule' ? new Date(when).toISOString() : null, send_email: meta.send_email, send_push: false }) });
     if (r.ok) set('display_date', mode === 'backdate' ? earlier : null);
     const j = await r.json(); setBusy(false);
     if (!r.ok) { setMsg(j.error || 'Something went wrong.'); return; }
@@ -317,14 +317,12 @@ function PublishModal({ post, meta, set, emailCount, pushCount, emailReady, site
         <label className="choice"><input type="radio" name="mode" checked={mode === 'now'} onChange={() => setMode('now')} /><span><b>Publish now</b><small>Goes live on the site immediately.</small></span></label>
         <label className="choice"><input type="radio" name="mode" checked={mode === 'schedule'} onChange={() => setMode('schedule')} /><span><b>Schedule</b><small>Publishes automatically at the time you choose (your local time).</small>
           {mode === 'schedule' && <input type="datetime-local" className="field" style={{ marginTop: 8 }} value={when} onChange={e => setWhen(e.target.value)} />}</span></label>
-        <label className="choice"><input type="radio" name="mode" checked={mode === 'backdate'} onChange={() => setMode('backdate')} /><span><b>Publish with an earlier date</b><small>Goes live now, dated the day you pick. Sorted by that date. No email or push alert is sent.</small>
+        <label className="choice"><input type="radio" name="mode" checked={mode === 'backdate'} onChange={() => setMode('backdate')} /><span><b>Publish with an earlier date</b><small>Goes live now, dated the day you pick. Sorted by that date. No email is sent.</small>
           {mode === 'backdate' && <input type="date" className="field" style={{ marginTop: 8 }} max={yesterday} value={earlier} onChange={e => e.target.value && setEarlier(e.target.value)} />}</span></label>
-        {backdated ? <div className="notice" style={{ marginTop: 16 }}>Dated {new Date(earlier + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Backdated articles don’t send an email or push alert.</div> :
+        {backdated ? <div className="notice" style={{ marginTop: 16 }}>Dated {new Date(earlier + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Backdated articles don’t send an email.</div> :
         <div style={{ borderTop: '1px solid var(--rule)', margin: '16px 0 0', paddingTop: 14 }}>
           <label className="check"><input type="checkbox" checked={meta.send_email && !emailed} disabled={emailed} onChange={e => set('send_email', e.target.checked)} />
             <span>{emailed ? 'Already emailed to readers' : <>Email it to <strong>{emailCount.toLocaleString()}</strong> reader{emailCount === 1 ? '' : 's'} with accounts</>}{!emailReady && !emailed && <><br /><span className="help">Email sending isn’t connected yet, so this is only logged on the server.</span></>}</span></label>
-          <label className="check"><input type="checkbox" checked={meta.send_push && !post.push_sent_at} disabled={!!post.push_sent_at} onChange={e => set('send_push', e.target.checked)} />
-            <span>Send a push notification to {pushCount.toLocaleString()} device{pushCount === 1 ? '' : 's'}</span></label>
           <button type="button" className="abtn" onClick={test}>Send me a test email</button>
         </div>}
         {msg && <div className="notice" style={{ marginTop: 14 }}>{msg}</div>}

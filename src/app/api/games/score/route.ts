@@ -6,7 +6,7 @@ import { allow } from '@/lib/ratelimit';
 // Each game: its levels and the highest score that's believable.
 const GAMES: Record<string, { levels: string[]; max: number }> = {
   'flapping-trogon': { levels: ['jerusalem', 'cairo', 'dubai', 'tehran'], max: 5000 },
-  'siege-stack': { levels: ['standard', 'endless'], max: 50_000_000 },
+  'hold-aleppo': { levels: ['standard', 'endless'], max: 50_000_000 },
   'oil-run': { levels: ['med', 'red', 'hormuz'], max: 5000 },
   // points per board, and the best winning time in tenths of a second ("-time", lower is better). "-m" boards are the phone sizes.
   minesweeper: { levels: ['iraq', 'hormuz', 'syria', 'hormuz-m', 'syria-m'].flatMap(l => [l, `${l}-time`]), max: 200_000 },

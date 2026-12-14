@@ -140,41 +140,11 @@ export function SignupForm({ next, compact, withName }: { next: string; compact?
 }
 
 
-/* ---------- PWA + push ---------- */
+/* ---------- PWA (offline reading) ---------- */
 export function PwaRegister() {
   useEffect(() => { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
   return null;
 }
-const b64ToU8 = (b: string) => { const p = '='.repeat((4 - b.length % 4) % 4); const r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
-export function PushToggle({ vapidKey }: { vapidKey: string | null }) {
-  const [state, setState] = useState<'unsupported' | 'off' | 'on' | 'denied' | 'busy'>('busy');
-  useEffect(() => {
-    (async () => {
-      if (!vapidKey || !('serviceWorker' in navigator) || !('PushManager' in window)) return setState('unsupported');
-      if (Notification.permission === 'denied') return setState('denied');
-      const reg = await navigator.serviceWorker.getRegistration();
-      setState((await reg?.pushManager.getSubscription()) ? 'on' : 'off');
-    })().catch(() => setState('unsupported'));
-  }, [vapidKey]);
-  const toggle = async () => {
-    setState('busy');
-    try {
-      const reg = await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
-      const existing = await reg.pushManager.getSubscription();
-      if (existing) { await fetch('/api/push', { method: 'DELETE', body: JSON.stringify({ endpoint: existing.endpoint }) }); await existing.unsubscribe(); return setState('off'); }
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') return setState('denied');
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(vapidKey!) });
-      await fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub) });
-      setState('on');
-    } catch { setState('off'); }
-  };
-  if (state === 'unsupported') return <p className="fine">Notifications aren’t available in this browser. On iPhone, add The Trogon to your Home Screen first (Share → Add to Home Screen).</p>;
-  if (state === 'denied') return <p className="fine">Notifications are blocked for this site. Allow them in your browser settings to turn them on.</p>;
-  return <button className={state === 'on' ? 'btn ghost' : 'btn'} onClick={toggle} disabled={state === 'busy'}>{state === 'on' ? 'Turn off notifications' : 'Notify me about new articles'}</button>;
-}
-
-/** "Download PDF": opens the browser's print window, where the print layout matches The Trogon's newsletter pages. */
 export function DownloadPdf() {
   return (
     <div className="tr-download">

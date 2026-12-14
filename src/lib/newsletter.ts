@@ -4,7 +4,6 @@ import { SITE, sectionName } from './config';
 import { esc, excerpt } from './util';
 import { renderArticle } from './render';
 import { emailLayout, sendBatch, type Mail } from './email';
-import { pushToAll } from './push';
 import { promoteDue } from './posts';
 import { standingHtml } from './standing';
 import { getSettings } from './settings';
@@ -89,10 +88,6 @@ export async function runJobs() {
       AND source='editor' AND published_at > now() - interval '2 days'
       AND (display_date IS NULL OR display_date >= (now() AT TIME ZONE 'America/New_York')::date) RETURNING id`);
     for (const p of emailDue) await sendPostEmail(p.id).catch(e => console.error('[jobs] email failed', p.id, e));
-    const pushDue = await q<{ id: number; title: string; subtitle: string; slug: string; section: string }>(`UPDATE posts SET push_sent_at=now()
-      WHERE status='published' AND send_push AND push_sent_at IS NULL AND source='editor' AND published_at > now() - interval '2 days'
-      AND (display_date IS NULL OR display_date >= (now() AT TIME ZONE 'America/New_York')::date) RETURNING id, title, subtitle, slug, section`);
-    for (const p of pushDue) await pushToAll({ title: p.title, body: p.subtitle || sectionName(p.section), url: `/a/${p.slug}` }).catch(e => console.error('[jobs] push failed', e));
-    return { promoted: promoted.length, emailed: emailDue.length, pushed: pushDue.length };
+    return { promoted: promoted.length, emailed: emailDue.length };
   } finally { running = false; }
 }
