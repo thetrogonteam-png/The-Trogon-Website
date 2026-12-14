@@ -119,6 +119,7 @@ function Submit({ children, className = 'btn' }: { children: React.ReactNode; cl
 export function SignupForm({ next, compact, withName }: { next: string; compact?: boolean; withName?: boolean }) {
   const [state, action] = useActionState<FormState, FormData>(signUp, undefined);
   const [show, setShow] = useState(false);
+
   const id = compact ? 'w' : 'p';
   return (
     <form action={action} className={compact ? 'wall-form' : undefined} noValidate={false}>
@@ -142,6 +143,8 @@ export function SignupForm({ next, compact, withName }: { next: string; compact?
 
 /* ---------- PWA (offline reading) ---------- */
 export function PwaRegister() {
+  // just signed up: start at the top of the page instead of where the browser was scrolled
+  useEffect(() => { const u = new URL(location.href); if (u.searchParams.has('joined')) { window.scrollTo(0, 0); u.searchParams.delete('joined'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } });
   useEffect(() => { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
   return null;
 }

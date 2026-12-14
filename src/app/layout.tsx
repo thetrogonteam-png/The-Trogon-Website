@@ -9,7 +9,7 @@ import { SITE } from '@/lib/config';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: `${SITE.name}: Middle East analysis`, template: `%s | ${SITE.name}` },
+  title: { default: SITE.name, template: `%s | ${SITE.name}` },
   description: SITE.description,
   applicationName: SITE.name,
   manifest: '/manifest.webmanifest',

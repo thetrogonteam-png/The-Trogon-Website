@@ -68,7 +68,9 @@ export function makeScene(lvl: Lvl, W: number, H: number, board: { bx: number; b
     const yb = by + bh + (H - (by + bh)) / 2, yt = top + (by - top) / 2;
     if (s.variant !== 'top') s.roads.push({ y: yb, h, dir: r() < 0.5 ? 1 : -1 });
     if (s.variant !== 'bottom') s.roads.push({ y: yt, h, dir: r() < 0.5 ? 1 : -1 });
-    s.roads.forEach((_, i) => { for (let k = 0; k < 2 + Math.floor(r() * 2); k++) s.trucks.push({ road: i, x: r() * W, speed: 0.35 + r() * 0.5, kind: Math.floor(r() * 3) }); });
+    // trucks on the same road share one speed and keep their spacing, so they never drive through each other
+    s.roads.forEach((_, i) => { const n = 2 + Math.floor(r() * 2), speed = 0.35 + r() * 0.45, gap = (W + 120) / n, off = r() * gap;
+      for (let k = 0; k < n; k++) s.trucks.push({ road: i, x: off + k * gap - 60, speed, kind: Math.floor(r() * 3) }); });
   } else if (lvl === 'hormuz') {
     s.variant = pick(r, ['left', 'right', 'top', 'open']);
     if (s.variant !== 'open') {
@@ -221,7 +223,7 @@ export function drawLive(ctx: CanvasRenderingContext2D, s: Scene, n: number, t: 
   const B = Math.min(s.bx, s.by - s.top);
   if (s.lvl === 'iraq') {
     const sc = Math.max(0.4, Math.min(1, s.roads[0] ? s.roads[0].h / 30 : 1));
-    for (const tr of s.trucks) { const rd = s.roads[tr.road], d = rd.dir; tr.x += tr.speed * d * dt; if (tr.x > s.W + 60) tr.x = -60; if (tr.x < -60) tr.x = s.W + 60; truck(ctx, tr.x, rd.y + d * rd.h * 0.22, d, tr.kind, n, sc); }
+    for (const tr of s.trucks) { const rd = s.roads[tr.road], d = rd.dir; tr.x += tr.speed * d * dt; if (tr.x > s.W + 60) tr.x -= s.W + 120; if (tr.x < -60) tr.x += s.W + 120; truck(ctx, tr.x, rd.y + d * rd.h * 0.22, d, tr.kind, n, sc); }
   } else if (s.lvl === 'hormuz') {
     ctx.fillStyle = n > 0.5 ? 'rgba(140,170,230,.15)' : 'rgba(255,255,255,.35)';
     const r = rng(s.seed + 3);

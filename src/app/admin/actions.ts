@@ -137,6 +137,19 @@ export async function saveWelcomeEmail(fd: FormData) {
   revalidatePath('/admin/subscribers');
   redirect('/admin/subscribers?welcome=saved#welcome');
 }
+/** Sends the welcome email to the signed-in admin, and reports exactly what Resend said. */
+export async function testWelcomeEmail(_: unknown, fd: FormData): Promise<string> {
+  const me = await guard();
+  const { sendOne, welcomeEmail, emailConfigured } = await import('@/lib/email');
+  if (!emailConfigured()) return 'Email sending isn’t connected: RESEND_API_KEY is missing in Vercel (redeploy after adding it).';
+  const w = { subject: String(fd.get('welcomeSubject') || ''), heading: String(fd.get('welcomeHeading') || ''), body: String(fd.get('welcomeBody') || '') };
+  const r = await sendOne({ to: me.email, ...welcomeEmail(w, me.name) });
+  if (r.ok) return `Sent to ${me.email}. If it isn’t in your inbox within a minute, check Spam and Promotions.`;
+  const e = r.error || '';
+  if (/domain is not verified|not verified/i.test(e)) return `Resend refused it: thetrogon.com isn’t verified yet. Open Resend → Domains and click “Verify DNS Records”. (${e.slice(0, 200)})`;
+  if (/api key is invalid|401|403/i.test(e)) return `Resend refused it: the API key was rejected. Check RESEND_API_KEY in Vercel. (${e.slice(0, 200)})`;
+  return `Resend refused it: ${e.slice(0, 300)}`;
+}
 export async function newBriefKey() {
   await guard();
   const key = 'trg_' + crypto.randomBytes(24).toString('base64url');

@@ -12,7 +12,7 @@ import { SITE, sectionBySlug } from '@/lib/config';
 import { isEmail } from '@/lib/util';
 import { allow, clientIp } from '@/lib/ratelimit';
 
-export type FormState = { ok?: boolean; error?: string; message?: string } | undefined;
+export type FormState = { ok?: boolean; error?: string; message?: string; done?: string } | undefined;
 
 /* ---------- Sign up (an account = a subscription: full archive + new articles by email) ---------- */
 export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
@@ -38,7 +38,9 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
   // Wait for it to go out: on Vercel, work left running after the reply can be cut off.
   await sendOne({ to: email, ...welcomeEmail({ subject: w.welcomeSubject, heading: w.welcomeHeading, body: w.welcomeBody }, name) })
     .then(r => { if (r.failed) console.error('[signup] welcome email failed for', email); }).catch(e => console.error('[signup] welcome email error', e));
-  redirect(next);
+  // back to the page they came from, at the top: a fresh address makes the browser start at the top (the marker is removed on arrival)
+  const [path, hash = ''] = next.split('#');
+  redirect(`${path}${path.includes('?') ? '&' : '?'}joined=1${hash ? '#' + hash : ''}`);
 }
 
 /* ---------- Sign in ---------- */

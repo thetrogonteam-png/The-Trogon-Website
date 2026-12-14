@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useActionState, useState } from 'react';
+import { testWelcomeEmail } from '@/app/admin/actions';
 import { standingHtml, fillName } from '@/lib/standing';
 
 /** Dashboard → Accounts: edit the welcome email new sign-ups get, with a live preview. */
@@ -9,6 +10,7 @@ export function WelcomeEmailEditor({ action, subject, heading, body, saved, emai
   const [s, setS] = useState(subject), [h, setH] = useState(heading), [b, setB] = useState(body);
   const [who, setWho] = useState('Sarah Cohen');
   const paras = standingHtml(fillName(b, who));
+  const [testMsg, testAction, testing] = useActionState(testWelcomeEmail, '');
   return (
     <section className="panel welcome-ed" id="welcome">
       <h2>Welcome email</h2>
@@ -23,8 +25,10 @@ export function WelcomeEmailEditor({ action, subject, heading, body, saved, emai
             <p className="help">One paragraph per line. <code>**bold**</code>, <code>[link text](https://…)</code>, and email addresses become links. <code>{'{name}'}</code> becomes the reader’s first name (or “there” if they didn’t give one). The email ends with a <strong>Start reading</strong> button.</p></div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="abtn primary">Save welcome email</button>
+            <button className="abtn" formAction={testAction} disabled={testing}>{testing ? 'Sending…' : 'Send me a test'}</button>
             <button className="abtn" name="reset" value="1" formNoValidate onClick={e => { if (!confirm('Go back to the original welcome email?')) e.preventDefault(); }}>Reset to original</button>
           </div>
+          {testMsg && <div className={`notice ${testMsg.startsWith('Sent') ? '' : 'warn'}`} role="status" style={{ marginTop: 10 }}>{testMsg}</div>}
         </form>
         <div>
           <div className="welcome-prev-bar"><span>Preview</span>

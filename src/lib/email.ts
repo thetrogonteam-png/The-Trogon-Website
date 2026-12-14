@@ -8,7 +8,7 @@ const FROM = () => process.env.EMAIL_FROM || 'The Trogon <news@thetrogon.com>';
 export const emailConfigured = () => !!process.env.RESEND_API_KEY;
 
 /** Sends up to 100 emails per call via Resend's batch API. Falls back to logging when not configured. */
-export async function sendBatch(mails: Mail[]): Promise<{ ok: number; failed: number }> {
+export async function sendBatch(mails: Mail[]): Promise<{ ok: number; failed: number; error?: string }> {
   if (!mails.length) return { ok: 0, failed: 0 };
   if (!emailConfigured()) {
     for (const m of mails) console.log(`[email:dev] to=${m.to} subject="${m.subject}"\n${m.text || ''}`);
@@ -18,6 +18,7 @@ export async function sendBatch(mails: Mail[]): Promise<{ ok: number; failed: nu
     from: FROM(), to: [m.to], subject: m.subject, html: m.html, text: m.text,
     reply_to: process.env.EMAIL_REPLY_TO || undefined, headers: m.headers,
   }));
+  let error = '';
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await fetch('https://api.resend.com/emails/batch', {
       method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -25,10 +26,10 @@ export async function sendBatch(mails: Mail[]): Promise<{ ok: number; failed: nu
     }).catch(e => ({ ok: false, status: 0, text: async () => String(e) }) as any);
     if (r.ok) return { ok: mails.length, failed: 0 };
     if (r.status === 429 || r.status >= 500 || r.status === 0) { await new Promise(res => setTimeout(res, 1500 * (attempt + 1))); continue; }
-    console.error('[email] batch failed', r.status, await r.text());
+    error = `${r.status}: ${await r.text()}`; console.error('[email] batch failed', error);
     break;
   }
-  return { ok: 0, failed: mails.length };
+  return { ok: 0, failed: mails.length, error: error || 'Resend did not answer.' };
 }
 export const sendOne = (m: Mail) => sendBatch([m]);
 
