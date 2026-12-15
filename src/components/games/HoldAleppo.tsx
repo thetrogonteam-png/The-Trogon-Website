@@ -1,4 +1,5 @@
 'use client';
+import { popFill, paperLip } from './paper';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /* Hold Aleppo. Defend the citadel of Aleppo: stack stone blocks (falling blocks) while militants advance on the old city.
@@ -57,7 +58,9 @@ function makeCanvas(w: number, h: number) { const c = document.createElement('ca
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 function sheet(target: CanvasRenderingContext2D, draw: (c: CanvasRenderingContext2D) => void, blur = 12, dy = 6) {
   const tmp = makeCanvas(W, H), t = tmp.getContext('2d')!; draw(t);
+  // pop-out: the layer floats on a wide soft shadow, and a tight shadow marks its cut edge
   target.save(); shadow(target, blur, 3, dy); target.drawImage(tmp, 0, 0); target.restore();
+  target.save(); shadow(target, 2, 0.6, 1.5, 'rgba(30,20,10,.4)'); target.drawImage(tmp, 0, 0); target.restore();
 }
 
 /* ---------- pre-rendered paper art ---------- */
@@ -66,10 +69,10 @@ function buildBlocks(): HTMLCanvasElement[][] {
   return [0, 1].map(night => COLORS.map((c, i) => {
     const s = makeCanvas(CELL + 10, CELL + 10), x = s.getContext('2d')!;
     const base = night ? mix(c, '#1c1830', 0.28) : c;
-    shadow(x, 4, 1.5, 3, 'rgba(30,20,10,.45)'); x.fillStyle = base; rr(x, 4, 3, CELL - 2, CELL - 2, 4); x.fill(); noShadow(x);
-    x.fillStyle = mix(c, '#ffffff', night ? 0.12 : 0.32); rr(x, 6, 5, CELL - 6, 5, 2); x.fill(); // light top edge
-    x.fillStyle = mix(c, '#000000', 0.22); x.fillRect(6, CELL - 3, CELL - 6, 2); // darker bottom edge
-    x.fillStyle = mix(c, '#000000', 0.38); x.strokeStyle = x.fillStyle; x.lineWidth = 2.2;
+    // a flat piece of coloured paper popped up off the courtyard: soft float shadow + tight cut-edge shadow, a light lip on top
+    popFill(x, () => rr(x, 4, 3, CELL - 2, CELL - 2, 3), base, 0.55, !!night);
+    paperLip(x, 7, 3, CELL - 8, !!night);
+    x.fillStyle = mix(c, '#000000', 0.3); x.strokeStyle = x.fillStyle; x.lineWidth = 2.2; // the mark: a darker cut-out
     const cx = 4 + (CELL - 2) / 2, cy = 3 + (CELL - 2) / 2 + 1, m = MARKS[i];
     x.beginPath();
     if (m === 'dot') x.arc(cx, cy, 3.4, 0, Math.PI * 2), x.fill();
@@ -130,12 +133,14 @@ function buildScene(night: boolean) {
       t.fillStyle = P('#5c4a3a', '#1b1824'); t.fillRect(tx + 15, T - 12, 6, 14); // arrow slit
     }
   }, 12, 6);
-  // recessed board
-  x.fillStyle = P('#5c5048', '#1d1a26'); x.fillRect(BX, BY, COLS * CELL, ROWS * CELL);
-  const inner = x.createLinearGradient(0, BY, 0, BY + 40); inner.addColorStop(0, 'rgba(0,0,0,.35)'); inner.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = inner; x.fillRect(BX, BY, COLS * CELL, 40);
-  x.strokeStyle = 'rgba(255,255,255,.05)'; x.lineWidth = 1;
-  for (let i = 1; i < COLS; i++) { x.beginPath(); x.moveTo(BX + i * CELL + .5, BY); x.lineTo(BX + i * CELL + .5, BY + ROWS * CELL); x.stroke(); }
-  for (let j = 1; j < ROWS; j++) { x.beginPath(); x.moveTo(BX, BY + j * CELL + .5); x.lineTo(BX + COLS * CELL, BY + j * CELL + .5); x.stroke(); }
+  // the courtyard inside the walls: a hole cut in the paper, paved with paper flagstones, in shadow under the walls
+  x.fillStyle = P('#4e4238', '#17141f'); x.fillRect(BX, BY, COLS * CELL, ROWS * CELL);
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+    const v = r(); x.fillStyle = P(v < 0.33 ? '#6a5a4a' : v < 0.66 ? '#64554a' : '#705f4c', v < 0.5 ? '#221e2c' : '#1f1b28');
+    rr(x, BX + i * CELL + 1, BY + j * CELL + 1, CELL - 2, CELL - 2, 2); x.fill();
+  }
+  const inner = x.createLinearGradient(0, BY, 0, BY + 46); inner.addColorStop(0, 'rgba(20,10,0,.5)'); inner.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = inner; x.fillRect(BX, BY, COLS * CELL, 46);
+  const side = x.createLinearGradient(BX, 0, BX + 18, 0); side.addColorStop(0, 'rgba(20,10,0,.35)'); side.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = side; x.fillRect(BX, BY, 18, ROWS * CELL);
   // side cards
   for (const [y, h] of CARDS) { x.save(); shadow(x, 10, 3, 5); x.fillStyle = P('#fffaf0', '#2b2740'); rr(x, PX, y, PW, h, 6); x.fill(); x.restore(); }
   return c;

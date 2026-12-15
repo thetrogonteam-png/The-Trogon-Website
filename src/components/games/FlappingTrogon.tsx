@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
    ============================================================ */
 
 type City = 'jerusalem' | 'cairo' | 'dubai' | 'tehran';
-type Mode = 'menu' | 'ready' | 'play' | 'over';
+type Mode = 'menu' | 'ready' | 'play' | 'paused' | 'over';
 const W = 480, H = 720, GROUND = 640, BIRD_X = 150;
 const CITIES: Record<City, { name: string; level: string; gap: number; speed: number; spacing: number; ramp: number }> = {
   jerusalem: { name: 'Jerusalem', level: 'Easy', gap: 205, speed: 2.5, spacing: 255, ramp: 0.004 },
@@ -55,7 +55,9 @@ function makeCanvas(w: number, h: number) { const c = document.createElement('ca
 /** Draws one paper sheet: content is drawn flat, then pasted with a drop shadow. */
 function sheet(target: CanvasRenderingContext2D, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, blur = 12, dy = 6) {
   const tmp = makeCanvas(w, h), t = tmp.getContext('2d')!; draw(t);
+  // pop-out: the layer floats on a wide soft shadow, and a tight shadow marks its cut edge
   target.save(); shadow(target, blur, 3, dy); target.drawImage(tmp, 0, 0); target.restore();
+  target.save(); shadow(target, 2, 0.6, 1.5, 'rgba(30,20,10,.4)'); target.drawImage(tmp, 0, 0); target.restore();
 }
 function paperWindows(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: () => number, night: boolean, dayColor: string, cell = 10) {
   for (let yy = y + 8; yy < y + h - 6; yy += cell + 4) for (let xx = x + 6; xx < x + w - 8; xx += cell) {
@@ -543,6 +545,7 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
   }, []);
   /** Hovering a city button shows that city behind the menu. */
   const preview = (c: City) => { const s = g.current; if (s.mode !== 'menu') return; layers.current[c] ??= buildLayers(c); s.city = c; s.cars = []; };
+  const pause = useCallback((on: boolean) => { const s = g.current; if (on && s.mode === 'play') { s.mode = 'paused'; setMode('paused'); } else if (!on && s.mode === 'paused') { s.mode = 'play'; setMode('play'); canvas.current?.focus(); } }, []);
   const start = useCallback((c: City) => { setCity(c); reset(c); g.current.mode = 'ready'; setMode('ready'); canvas.current?.focus(); }, [reset]);
 
   const gameOver = useCallback(async () => {
@@ -566,8 +569,9 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
     const idle = (cb: () => void) => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 200));
     (Object.keys(CITIES) as City[]).forEach((c, i) => setTimeout(() => idle(() => { layers.current[c] ??= buildLayers(c); }), 300 + i * 250));
     const loop = (now: number) => {
-      const dt = Math.max(0, Math.min(2.5, (now - last) / 16.667)); last = now;
-      const s = g.current; s.t += dt;
+      const s = g.current;
+      const dt = s.mode === 'paused' ? 0 : Math.max(0, Math.min(2.5, (now - last) / 16.667)); last = now; // paused: everything holds still
+      s.t += dt;
       const cfg = CITIES[s.city];
       const targetNight = document.documentElement.dataset.theme === 'dark' ? 1 : 0;
       s.night += (targetNight - s.night) * Math.min(1, 0.04 * dt);
@@ -711,7 +715,7 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
       if (s.flash > 0.01) { ctx.fillStyle = `rgba(255,230,190,${s.flash})`; ctx.fillRect(-20, -20, W + 40, H + 40); }
       ctx.restore();
       // HUD
-      if (s.mode === 'play' || s.mode === 'ready') {
+      if (s.mode === 'play' || s.mode === 'ready' || s.mode === 'paused') {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.font = '900 54px Merriweather, Georgia, serif'; ctx.textAlign = 'center'; shadow(ctx, 6, 3, 5, 'rgba(30,20,10,.45)'); ctx.fillStyle = '#fffdf6';
         ctx.fillText(String(s.score), W / 2, 86); noShadow(ctx);
@@ -719,17 +723,19 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    const vis = () => { last = performance.now(); }; // no time jump after switching tabs
+    const vis = () => { last = performance.now(); if (document.hidden) pause(true); }; // switching tabs or apps pauses; no time jump on return
     document.addEventListener('visibilitychange', vis);
     return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); };
-  }, [gameOver]);
+  }, [gameOver, pause]);
 
   /* controls: Space on computers, tap on phones */
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' && e.key !== ' ') return;
       const tag = (e.target as HTMLElement)?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const s = g.current;
+      if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (s.mode === 'play' || s.mode === 'paused')) { e.preventDefault(); pause(s.mode === 'play'); return; }
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      if (s.mode === 'paused') { e.preventDefault(); pause(false); return; }
       if (tag === 'BUTTON' && (s.mode === 'menu' || s.mode === 'over')) return; // let Space press the focused button
       e.preventDefault();
       if (s.mode === 'over') { if (performance.now() - s.overAt > 700) start(s.city); return; }
@@ -737,7 +743,7 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
       flap();
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  }, [flap, start]);
+  }, [flap, start, pause]);
 
   const shareText = `I scored ${score} in Flapping Trogon over ${CITIES[city].name}${articles ? ` and grabbed ${articles} article${articles === 1 ? '' : 's'}` : ''}. Can you beat it?`;
   const e = encodeURIComponent;
@@ -745,8 +751,10 @@ export function FlappingTrogon({ initialBest, shareUrl }: { initialBest: Best; s
   return (
     <div className="ft">
       <div className="ft-stage" onPointerDown={ev => { if ((ev.target as HTMLElement).closest('button,a')) return; ev.preventDefault(); flap(); }}>
-        <canvas ref={canvas} className="ft-canvas" tabIndex={0} aria-label={`Flapping Trogon game. ${mode === 'play' ? `Score ${score}.` : ''} Press Space or tap to flap.`} />
+        <canvas ref={canvas} className="ft-canvas" tabIndex={0} aria-label={`Flapping Trogon game. ${mode === 'play' ? `Score ${score}.` : ''} Press Space or tap to flap, P to pause.`} />
         <button className="ft-mute" onClick={() => { const m = !muted; setMuted(m); mutedRef.current = m; try { localStorage.setItem('games-muted', m ? '1' : '0'); } catch {} }} aria-label={muted ? 'Turn sound on' : 'Mute sound'} aria-pressed={!muted}>{muted ? '🔇' : '🔊'}</button>
+        {(mode === 'play' || mode === 'paused') && <button className="ft-back ss-pause" onClick={() => pause(mode === 'play')}>{mode === 'play' ? 'Pause' : 'Resume'}</button>}
+        {mode === 'paused' && <div className="ft-overlay ft-over"><h2>Paused</h2><div className="ft-btns"><button className="btn" onClick={() => pause(false)}>Resume</button><button className="btn ghost" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>Quit</button></div></div>}
         {mode === 'play' && articles > 0 && <div className="ft-arts" aria-hidden="true">📰 {articles}</div>}
         {mode === 'menu' && (
           <div className="ft-overlay">

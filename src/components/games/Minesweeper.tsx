@@ -8,7 +8,7 @@ import { makeScene, drawGround, drawLive, makeBoardArt, digNumColor, numColor, t
    Computers get the classic board sizes; phones get boards that fit the screen. */
 
 type Lvl = 'iraq' | 'hormuz' | 'syria';
-type Mode = 'menu' | 'play' | 'won' | 'lost';
+type Mode = 'menu' | 'play' | 'paused' | 'won' | 'lost';
 type Cfg = { cols: number; rows: number; mines: number };
 const LEVELS: Record<Lvl, { name: string; level: string; mult: number; hazard: string; desk: Cfg; phone: Cfg; par: [number, number] }> = {
   iraq: { name: 'Iraq', level: 'Easy', mult: 1, hazard: 'roadside bomb', desk: { cols: 9, rows: 9, mines: 10 }, phone: { cols: 9, rows: 9, mines: 10 }, par: [120, 120] },
@@ -129,7 +129,7 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
   const g = useRef({
     mode: 'menu' as Mode, lvl: 'iraq' as Lvl, phone: false, cfg: LEVELS.iraq.desk, cell: 40, W: MENU_W, H: MENU_H, bx: PAD, by: TOP,
     mine: new Uint8Array(0), open: new Uint8Array(0), mark: new Uint8Array(0), adj: new Uint8Array(0), openAt: new Float32Array(0), boomAt: new Float32Array(0),
-    placed: false, started: 0, elapsed: 0, opened: 0, points: 0, flags: 0, hit: -1, t: 0, night: 0, hover: -1, press: -1,
+    placed: false, started: 0, pausedAt: 0, elapsed: 0, opened: 0, points: 0, flags: 0, hit: -1, t: 0, night: 0, hover: -1, press: -1,
     bursts: [] as Burst[], shake: 0, endAt: 0, scene: null as Scene | null,
   });
 
@@ -247,6 +247,12 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
     if (L.ph) setTimeout(() => wrapEl.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // pausing stops the clock and covers the board, so it can't be studied for free
+  const pause = useCallback((on: boolean) => {
+    const s = g.current;
+    if (on && s.mode === 'play') { s.mode = 'paused'; s.pausedAt = performance.now(); s.hover = -1; s.press = -1; setMode('paused'); }
+    else if (!on && s.mode === 'paused') { if (s.placed) s.started += performance.now() - s.pausedAt; s.mode = 'play'; setMode('play'); canvas.current?.focus(); }
+  }, []);
   const toMenu = () => { const s = g.current; s.mode = 'menu'; s.W = MENU_W; s.H = MENU_H; grain.current = makeGrain(MENU_W, MENU_H); setDims({ W: MENU_W, H: MENU_H }); setMode('menu'); };
   /** Hovering a level in the menu shows its map behind. */
   const preview = (l: Lvl) => { if (g.current.mode === 'menu') g.current.lvl = l; };
@@ -331,11 +337,12 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
       ctx.fillStyle = mix('#0e6462', '#4fb3ae', n); ctx.fillRect(0, TOP - 10, s.W, 2);
       const ink = mix('#1f2a2a', '#ecebf4', n), mute = mix('#6b7676', '#9a96b0', n);
       ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillStyle = mute; ctx.font = '700 10.5px Merriweather, Georgia, serif';
-      ctx.fillText(`${(s.W < 440 && lv === 'hormuz' ? 'Hormuz' : LEVELS[lv].name).toUpperCase()} · ${LEVELS[lv].level.toUpperCase()}`, 14, 20);
+      const hx = s.mode === 'menu' ? 14 : 58; // room for the pause button on the left
+      ctx.fillText(`${(s.W < 440 && lv === 'hormuz' ? 'Hormuz' : LEVELS[lv].name).toUpperCase()} · ${LEVELS[lv].level.toUpperCase()}`, hx, 20);
       if (s.mode !== 'menu') {
-        const left = s.cfg.mines - s.flags, secs = s.placed ? (s.mode === 'play' ? now - s.started : s.elapsed) : 0;
-        ctx.fillStyle = ink; ctx.font = '900 20px Merriweather, Georgia, serif'; ctx.fillText(`${left}`, 14, 43);
-        const lw = ctx.measureText(`${left}`).width; ctx.fillStyle = mute; ctx.font = '700 11px Merriweather, Georgia, serif'; ctx.fillText(left === 1 ? 'left' : 'left', 20 + lw, 42);
+        const left = s.cfg.mines - s.flags, secs = s.placed ? (s.mode === 'play' ? now - s.started : s.mode === 'paused' ? s.pausedAt - s.started : s.elapsed) : 0;
+        ctx.fillStyle = ink; ctx.font = '900 20px Merriweather, Georgia, serif'; ctx.fillText(`${left}`, hx, 43);
+        const lw = ctx.measureText(`${left}`).width; ctx.fillStyle = mute; ctx.font = '700 11px Merriweather, Georgia, serif'; ctx.fillText('left', hx + 6 + lw, 42);
         const midX = Math.min(s.W / 2, s.W - 150);
         ctx.textAlign = 'center'; ctx.fillStyle = ink; ctx.font = '900 20px Merriweather, Georgia, serif'; ctx.fillText(fmtTime(secs), midX, 43);
         ctx.fillStyle = mute; ctx.font = '700 10.5px Merriweather, Georgia, serif'; ctx.fillText('SECONDS', midX, 20);
@@ -348,6 +355,17 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, []);
+  // P or Esc pauses; switching tabs or apps pauses too
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const m = g.current.mode;
+      if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (m === 'play' || m === 'paused')) { e.preventDefault(); pause(m === 'play'); }
+    };
+    const vis = () => { if (document.hidden) pause(true); };
+    window.addEventListener('keydown', key); document.addEventListener('visibilitychange', vis);
+    return () => { window.removeEventListener('keydown', key); document.removeEventListener('visibilitychange', vis); };
+  }, [pause]);
 
   /* ---------- pointer input ---------- */
   const cellAt = (e: { clientX: number; clientY: number }) => {
@@ -391,6 +409,8 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { pressRef.current && clearTimeout(pressRef.current.timer); pressRef.current = null; g.current.press = -1; }}
         onPointerLeave={() => { g.current.hover = -1; }} onContextMenu={e => e.preventDefault()}>
         <canvas ref={canvas} className="ft-canvas" tabIndex={0} aria-label="Minesweeper board. Click to clear a square, right-click to flag it." />
+        {(mode === 'play' || mode === 'paused') && <button className="ft-mute ms-pause" onClick={() => pause(mode === 'play')} aria-label={mode === 'play' ? 'Pause' : 'Resume'} title={mode === 'play' ? 'Pause (P)' : 'Resume (P)'}>{mode === 'play' ? <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2" width="3.2" height="10" rx="1" fill="currentColor"/><rect x="8.3" y="2" width="3.2" height="10" rx="1" fill="currentColor"/></svg> : <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2.2v9.6L11.6 7z" fill="currentColor"/></svg>}</button>}
+        {mode === 'paused' && <div className="ft-overlay ft-over ms-pausecover"><h2>Paused</h2><p>The clock is stopped.</p><div className="ft-btns"><button className="btn" onClick={() => pause(false)}>Resume</button><button className="btn ghost" onClick={toMenu}>Quit</button></div></div>}
         <button className="ft-mute" onClick={() => { const m = !muted; setMuted(m); mutedRef.current = m; try { localStorage.setItem('games-muted', m ? '1' : '0'); } catch {} }} aria-label={muted ? 'Turn sound on' : 'Mute sound'} aria-pressed={!muted}>{muted ? '🔇' : '🔊'}</button>
         {mode === 'menu' && (
           <div className="ft-overlay">

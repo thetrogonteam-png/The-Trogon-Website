@@ -5,6 +5,8 @@
    The squares are thick paper tiles, bright for each place; cleared squares are plain light ground with a few small details.
    Anything that moves stays in the border, never behind the numbers. */
 
+import { popFill, paperLip } from './paper';
+
 export type Lvl = 'iraq' | 'hormuz' | 'syria';
 type R = () => number;
 type Pt = [number, number];
@@ -168,29 +170,23 @@ export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
    Built once per game (and per day/night) from the ground picture: `raised` has every square as a raised piece of ground
    with a gap around it; `dug` has every square as a dug-down patch. Each frame copies one or the other, square by square. */
 export function makeBoardArt(ground: HTMLCanvasElement, s: Scene, n: number, dpr: number, cols: number, rows: number) {
-  const C = s.cell, W = s.W, H = s.H, gap = 2.5, d = Math.max(2, Math.round(C * 0.09)), rad = Math.max(2, C * 0.1);
+  const C = s.cell, W = s.W, H = s.H, gap = 2.5, d = 0, rad = Math.max(1.5, C * 0.07); // paper is thin: no thick sides
   const mk = () => { const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); const x = c.getContext('2d')!; x.scale(dpr, dpr); return [c, x] as const; };
   const piece = (x: CanvasRenderingContext2D, sx: number, sy: number, w: number, h: number, dx = sx, dy = sy) =>
     x.drawImage(ground, sx * dpr, sy * dpr, w * dpr, h * dpr, dx, dy, w, h);
   const night = n > 0.5;
   const { bx, by, bw, bh } = s;
 
-  // raised: the ground in the gaps sits in shade; each piece has a darker earthen side and a lit top face
+  // raised: each square is a piece of the ground cut out in paper and popped up off the page (two shadows: a soft one it floats on and a tight one along the cut)
   const [raised, R] = mk();
   piece(R, bx - 4, by - 4, bw + 8, bh + 8);
-  R.fillStyle = night ? 'rgba(0,0,10,.42)' : 'rgba(60,35,10,.30)'; R.fillRect(bx, by, bw, bh);
+  R.fillStyle = night ? 'rgba(0,0,10,.28)' : 'rgba(60,35,10,.14)'; R.fillRect(bx, by, bw, bh);
   for (let i = 0; i < cols * rows; i++) {
-    const x = bx + (i % cols) * C + 1, y = by + Math.floor(i / cols) * C + 1, w = C - gap, h = C - gap - d;
-    R.save(); shadow(R, Math.max(2, C * 0.12), 0.5, Math.max(1.5, C * 0.07), night ? 'rgba(0,0,0,.55)' : 'rgba(50,30,10,.38)');
-    R.fillStyle = night ? '#141020' : '#5a3a18'; R.beginPath(); R.roundRect(x, y + d, w, h, rad); R.fill(); R.restore();
-    // the side: the same ground, cut and darkened
-    R.save(); R.beginPath(); R.roundRect(x, y + d, w, h, rad); R.clip(); piece(R, x, y + d, w, h); R.fillStyle = night ? 'rgba(0,0,0,.5)' : 'rgba(70,40,10,.45)'; R.fillRect(x, y + d, w, h); R.restore();
-    // the top: the piece of ground itself, a touch brighter
+    const x = bx + (i % cols) * C + 1, y = by + Math.floor(i / cols) * C + 1, w = C - gap, h = C - gap;
+    popFill(R, () => R.roundRect(x, y, w, h, rad), night ? '#1a1626' : '#6a4a28', Math.max(0.45, C / 44), night);
     R.save(); R.beginPath(); R.roundRect(x, y, w, h, rad); R.clip(); piece(R, x, y, w, h);
-    const g = R.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, night ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.30)'); g.addColorStop(0.55, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(0,0,0,.05)');
-    R.fillStyle = g; R.fillRect(x, y, w, h); R.restore();
-    R.strokeStyle = night ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.55)'; R.lineWidth = 1; R.beginPath(); R.moveTo(x + rad, y + 0.6); R.lineTo(x + w - rad, y + 0.6); R.stroke(); // lit top edge
-    R.strokeStyle = night ? 'rgba(0,0,0,.35)' : 'rgba(80,50,20,.22)'; R.beginPath(); R.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, rad); R.stroke();
+    R.fillStyle = night ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.14)'; R.fillRect(x, y, w, h); R.restore(); // the cut piece sits a little closer to the light
+    paperLip(R, x + rad, y, w - rad * 2, night);
   }
 
   // dug: the same ground, sunk and shaded, with soft walls on the top and left and a lit lip at the bottom and right

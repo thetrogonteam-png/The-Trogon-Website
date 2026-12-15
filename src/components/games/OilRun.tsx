@@ -1,4 +1,5 @@
 'use client';
+import { paperSea } from './paper';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /* Oil Run: snake at sea. A Trogon-teal tugboat collects floating oil barrels; each one adds a barge on the towline.
@@ -7,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
    Paper cut-out style, like the other Trogon games. Logical canvas 480x720. */
 
 type Sea = 'med' | 'red' | 'hormuz';
-type Mode = 'menu' | 'play' | 'over';
+type Mode = 'menu' | 'play' | 'paused' | 'over';
 type Dir = 0 | 1 | 2 | 3; // up, right, down, left
 const W = 480, H = 720, CELL = 24, COLS = 20, ROWS = 27, BY = 64;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -66,14 +67,17 @@ function islandLayer(sea: Sea, land: Set<number>, night: number) {
   // the island itself is one paper sheet with its own shadow
   const sheet = makeCanvas(W, H), x = sheet.getContext('2d')!;
   disc(x, col(sea, 'sand', night), CELL * 0.8);
-  disc(x, col(sea, 'green', night), CELL * 0.6);
+  // the green is its own smaller paper layer on top of the sand, with its own little shadow
+  x.save(); shadow(x, 3, 0.8, 1.6, night > 0.5 ? 'rgba(0,0,10,.5)' : 'rgba(60,40,15,.32)'); disc(x, col(sea, 'green', night), CELL * 0.6); x.restore();
   for (const k of land) { // palms, rocks, small houses (lit at night)
     const gx = k % COLS, gy = Math.floor(k / COLS), v = r();
     if (v < 0.22) { x.fillStyle = sea === 'med' ? mix('#ffffff', '#9a96b0', night) : col(sea, 'rock', night); x.fillRect(cx(gx) - 5, cy(gy) - 4, 10, 8); x.fillStyle = sea === 'med' ? mix('#3f7fc0', '#2b3c6b', night) : mix('#a0623a', '#3a2c38', night); x.fillRect(cx(gx) - 6, cy(gy) - 7, 12, 3); if (night > 0.5) { x.fillStyle = '#ffd77a'; x.fillRect(cx(gx) - 2, cy(gy) - 1, 3, 3); } }
     else if (v < 0.42) { x.fillStyle = mix('#7a5a3a', '#2e2430', night); x.fillRect(cx(gx) - 1, cy(gy) - 6, 2, 9); x.fillStyle = mix('#4f8a4a', '#1f3328', night); for (let a = 0; a < 5; a++) { x.beginPath(); x.ellipse(cx(gx) + Math.cos(a * 1.26) * 5, cy(gy) - 7 + Math.sin(a * 1.26) * 2, 6, 2, a * 1.26, 0, Math.PI * 2); x.fill(); } }
     else if (v < 0.6) { x.fillStyle = col(sea, 'rock', night); x.beginPath(); x.ellipse(cx(gx) + 3, cy(gy) + 2, 5, 3.5, 0.3, 0, Math.PI * 2); x.fill(); }
   }
-  o.save(); shadow(o, 8, 2, 4); o.drawImage(sheet, 0, 0); o.restore();
+  // the island pops off the water: a wide soft shadow it floats on, then a tight one along the cut edge
+  o.save(); shadow(o, 12, 2, 6, night > 0.5 ? 'rgba(0,0,10,.5)' : 'rgba(10,40,60,.3)'); o.drawImage(sheet, 0, 0); o.restore();
+  o.save(); shadow(o, 1.5, 0.5, 1.4, night > 0.5 ? 'rgba(0,0,10,.6)' : 'rgba(10,40,60,.42)'); o.drawImage(sheet, 0, 0); o.restore();
   return out;
 }
 
@@ -196,6 +200,7 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
   const bird = useRef<HTMLCanvasElement | null>(null);
   const grain = useRef<HTMLCanvasElement | null>(null);
   const islandArt = useRef<Record<string, HTMLCanvasElement>>({});
+  const seaArt = useRef<Record<string, HTMLCanvasElement>>({});
   const reduced = useRef(false);
   const g = useRef({
     mode: 'menu' as Mode, sea: 'med' as Sea, snake: [] as Seg[], dir: 1 as Dir, queue: [] as Dir[], grow: 0,
@@ -258,6 +263,7 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
     s.queue.push(d); play('turn');
   };
   /** Hovering a sea in the menu shows that sea behind it. */
+  const pause = useCallback((on: boolean) => { const s = g.current; if (on && s.mode === 'play') { s.mode = 'paused'; setMode('paused'); } else if (!on && s.mode === 'paused') { s.mode = 'play'; setMode('play'); canvas.current?.focus({ preventScroll: true }); } }, []);
   const preview = (sv: Sea) => { const s = g.current; if (s.mode !== 'menu') return; s.sea = sv; s.land = makeIslands(sv, 11 + sv.length); s.landSeed = 11 + sv.length; islandArt.current = {}; };
 
   const step = () => {
@@ -289,8 +295,9 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
     const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr;
     let raf = 0, last = performance.now();
     const loop = (now: number) => {
-      const ms = Math.max(0, Math.min(60, now - last)); last = now;
-      const s = g.current, f = ms / 16.667; s.t += f;
+      const s = g.current;
+      const ms = s.mode === 'paused' ? 0 : Math.max(0, Math.min(60, now - last)); last = now; // paused: everything holds still
+      const f = ms / 16.667; s.t += f;
       s.night += ((document.documentElement.dataset.theme === 'dark' ? 1 : 0) - s.night) * Math.min(1, 0.04 * f);
       const n = s.night, sv = s.sea;
 
@@ -348,11 +355,22 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.save();
       if (s.shake > 0.3) ctx.translate((Math.random() - .5) * s.shake, (Math.random() - .5) * s.shake);
       // water
-      const wg = ctx.createLinearGradient(0, BY, 0, H); wg.addColorStop(0, col(sv, 'top', n)); wg.addColorStop(1, col(sv, 'bot', n));
-      ctx.fillStyle = wg; ctx.fillRect(-20, 0, W + 40, H + 20);
-      // drifting paper wave strips
-      ctx.fillStyle = n > 0.5 ? 'rgba(140,170,220,.12)' : 'rgba(255,255,255,.22)';
-      const r = rng(5); for (let i = 0; i < 34; i++) { const wy = BY + r() * (H - BY), wx = ((r() * W + s.t * (0.25 + r() * 0.3)) % (W + 60)) - 30, ww = 14 + r() * 26; ctx.beginPath(); ctx.ellipse(wx, wy + Math.sin(s.t * 0.03 + i) * 1.5, ww, 1.6, 0, 0, Math.PI * 2); ctx.fill(); }
+      // water: layers of cut paper (drawn once per sea and per day/night)
+      const wk = `${sv}-${n > 0.5 ? 'n' : 'd'}`;
+      if (!seaArt.current[wk]) {
+        const c = makeCanvas(W, H), x = c.getContext('2d')!, nn = n > 0.5 ? 1 : 0, t0 = col(sv, 'top', nn), b0 = col(sv, 'bot', nn);
+        x.fillStyle = t0; x.fillRect(0, 0, W, H);
+        paperSea(x, { x: 0, y: 0, w: W, h: H, band: CELL * 3, start: BY - CELL * 2, shades: [t0, mix(t0, b0, 0.45), mix(t0, b0, 0.2), b0], night: nn > 0, seed: sv.length * 13 });
+        seaArt.current[wk] = c;
+      }
+      ctx.drawImage(seaArt.current[wk], 0, 0, W, H);
+      // small paper wave crests drifting by
+      const r = rng(5);
+      for (let i = 0; i < 18; i++) {
+        const wy = BY + r() * (H - BY), wx = ((r() * W + s.t * (0.2 + r() * 0.25)) % (W + 60)) - 30, ww = 6 + r() * 8, yy = wy + Math.sin(s.t * 0.03 + i) * 1.2;
+        ctx.save(); shadow(ctx, 2, 0.5, 1, n > 0.5 ? 'rgba(0,0,10,.4)' : 'rgba(10,60,90,.25)'); ctx.fillStyle = n > 0.5 ? 'rgba(150,180,230,.35)' : 'rgba(255,255,255,.9)';
+        ctx.beginPath(); ctx.moveTo(wx - ww, yy); ctx.quadraticCurveTo(wx - ww / 2, yy - 4, wx, yy - 1); ctx.quadraticCurveTo(wx + ww / 2, yy - 4, wx + ww, yy); ctx.quadraticCurveTo(wx, yy - 1.5, wx - ww, yy); ctx.fill(); ctx.restore();
+      }
       if (n > 0.05) { // moon reflection
         ctx.globalAlpha = n * 0.5; const mg = ctx.createRadialGradient(380, 220, 0, 380, 220, 120); mg.addColorStop(0, 'rgba(230,235,255,.5)'); mg.addColorStop(1, 'rgba(230,235,255,0)'); ctx.fillStyle = mg; ctx.fillRect(260, 100, 240, 240); ctx.globalAlpha = 1;
       }
@@ -401,9 +419,10 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
       ctx.save(); shadow(ctx, 8, 0, 3); ctx.fillStyle = mix('#fffaf0', '#262238', n); ctx.fillRect(0, 0, W, BY - 6); ctx.restore();
       ctx.fillStyle = mix('#0e6462', '#4fb3ae', n); ctx.fillRect(0, BY - 8, W, 2);
       const ink = mix('#1f2a2a', '#ecebf4', n), mute = mix('#6b7676', '#9a96b0', n);
-      ctx.textAlign = 'left'; ctx.fillStyle = mute; ctx.font = '700 10.5px Merriweather, Georgia, serif'; ctx.fillText(SEAS[sv].name.toUpperCase(), 14, 22);
-      ctx.fillStyle = ink; ctx.font = '900 22px Merriweather, Georgia, serif'; ctx.fillText(`${s.score}`, 14, 47);
-      ctx.fillStyle = mute; ctx.font = '700 11px Merriweather, Georgia, serif'; ctx.fillText(s.score === 1 ? 'barrel' : 'barrels', 18 + ctx.measureText(`${s.score}`).width * 2.1, 46);
+      const hx = s.mode === 'play' || s.mode === 'paused' ? 58 : 14; // room for the pause button
+      ctx.textAlign = 'left'; ctx.fillStyle = mute; ctx.font = '700 10.5px Merriweather, Georgia, serif'; ctx.fillText(SEAS[sv].name.toUpperCase(), hx, 22);
+      ctx.fillStyle = ink; ctx.font = '900 22px Merriweather, Georgia, serif'; ctx.fillText(`${s.score}`, hx, 47);
+      ctx.fillStyle = mute; ctx.font = '700 11px Merriweather, Georgia, serif'; ctx.fillText(s.score === 1 ? 'barrel' : 'barrels', hx + 4 + ctx.measureText(`${s.score}`).width * 2.1, 46);
       ctx.textAlign = 'right'; ctx.fillStyle = mute; ctx.fillText(`Best ${(bestRef.current[sv] ?? 0).toLocaleString()}`, W - 56, 22);
       ctx.fillText(`${Math.max(0, s.snake.length - 1)} barges`, W - 56, 44);
       if (grain.current) { ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(grain.current, 0, 0); ctx.globalCompositeOperation = 'source-over'; }
@@ -411,11 +430,11 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    const vis = () => { last = performance.now(); };
+    const vis = () => { last = performance.now(); if (document.hidden) pause(true); }; // switching tabs or apps pauses
     document.addEventListener('visibilitychange', vis);
     return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finish]);
+  }, [finish, pause]);
 
   /* ---------- keyboard ---------- */
   useEffect(() => {
@@ -423,6 +442,8 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
       const tag = (e.target as HTMLElement)?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const s = g.current, k = e.key;
       const map: Record<string, Dir> = { ArrowUp: 0, w: 0, W: 0, ArrowRight: 1, d: 1, D: 1, ArrowDown: 2, s: 2, S: 2, ArrowLeft: 3, a: 3, A: 3 };
+      if ((k === 'p' || k === 'P' || k === 'Escape') && (s.mode === 'play' || s.mode === 'paused')) { e.preventDefault(); pause(s.mode === 'play'); return; }
+      if (s.mode === 'paused' && k === ' ') { e.preventDefault(); pause(false); return; }
       if (s.mode === 'over' && (k === ' ' || k === 'Enter') && tag !== 'BUTTON') { e.preventDefault(); if (performance.now() - s.overAt > 700) start(s.sea); return; }
       if (k in map && s.mode === 'play') { e.preventDefault(); turn(map[k]); }
     };
@@ -445,7 +466,9 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
   return (
     <div className="or">
       <div className="ft-stage or-stage" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-        <canvas ref={canvas} className="ft-canvas" tabIndex={0} aria-label="Oil Run game. Steer with the arrow keys or WASD." />
+        <canvas ref={canvas} className="ft-canvas" tabIndex={0} aria-label="Oil Run game. Steer with the arrow keys or WASD, P to pause." />
+        {(mode === 'play' || mode === 'paused') && <button className="ft-mute ms-pause" onClick={() => pause(mode === 'play')} aria-label={mode === 'play' ? 'Pause' : 'Resume'} title={mode === 'play' ? 'Pause (P)' : 'Resume (P)'}>{mode === 'play' ? <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2" width="3.2" height="10" rx="1" fill="currentColor"/><rect x="8.3" y="2" width="3.2" height="10" rx="1" fill="currentColor"/></svg> : <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2.2v9.6L11.6 7z" fill="currentColor"/></svg>}</button>}
+        {mode === 'paused' && <div className="ft-overlay ft-over"><h2>Paused</h2><div className="ft-btns"><button className="btn" onClick={() => pause(false)}>Resume</button><button className="btn ghost" onClick={() => { g.current.mode = 'menu'; setMode('menu'); }}>Quit</button></div></div>}
         <button className="ft-mute" onClick={() => { const m = !muted; setMuted(m); mutedRef.current = m; try { localStorage.setItem('games-muted', m ? '1' : '0'); } catch {} }} aria-label={muted ? 'Turn sound on' : 'Mute sound'} aria-pressed={!muted}>{muted ? '🔇' : '🔊'}</button>
         {mode === 'menu' && (
           <div className="ft-overlay">
