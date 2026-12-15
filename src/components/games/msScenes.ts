@@ -67,15 +67,14 @@ export function makeScene(lvl: Lvl, W: number, H: number, board: { bx: number; b
   const r = rng(seed), { bx, by, bw, bh, cell, top } = board;
   const s: Scene = { lvl, seed, variant: '', W, H, bx, by, bw, bh, cell, top, roads: [], trucks: [], ships: [], rocks: [], shore: [], cityZone: () => false, plumes: [], fires: [], dust: [] };
   const B = Math.min(bx, by - top); // border width
+  const rows = cell > 0 && bh > 0 ? Math.round(bh / cell) : 0;
+  const rowY = (k: number) => by + (k + 0.5) * cell; // middle of a row of squares
   if (lvl === 'iraq') {
-    s.variant = pick(r, ['bottom', 'top', 'both']);
-    const h = Math.max(12, Math.min(34, B * 0.55));
-    const yb = by + bh + (H - (by + bh)) / 2, yt = top + (by - top) / 2;
-    if (s.variant !== 'top') s.roads.push({ y: yb, h, dir: r() < 0.5 ? 1 : -1 });
-    if (s.variant !== 'bottom') s.roads.push({ y: yt, h, dir: r() < 0.5 ? 1 : -1 });
-    // trucks on the same road share one speed and keep their spacing, so they never drive through each other
-    s.roads.forEach((_, i) => { const n = 2 + Math.floor(r() * 2), speed = 0.35 + r() * 0.45, gap = (W + 120) / n, off = r() * gap;
-      for (let k = 0; k < n; k++) s.trucks.push({ road: i, x: off + k * gap - 60, speed, kind: Math.floor(r() * 3) }); });
+    // one highway along a row of squares, running on through the desert on both sides; one truck at a time
+    const k = rows > 2 ? 1 + Math.floor(r() * (rows - 2)) : 0;
+    s.roads.push({ y: rows ? rowY(k) : (top + H) / 2, h: rows ? cell : Math.max(16, Math.min(34, B * 0.55)), dir: r() < 0.5 ? 1 : -1 });
+    s.trucks.push({ road: 0, x: r() * W, speed: 0.35 + r() * 0.25, kind: Math.floor(r() * 3) });
+    for (let i = 0; i < 6; i++) s.dust.push({ x: r() * W, y: top + r() * (H - top), r: 18 + r() * 34, v: 0.12 + r() * 0.2 });
   } else if (lvl === 'hormuz') {
     s.variant = pick(r, ['left', 'right', 'top', 'open']);
     if (s.variant !== 'open') {
@@ -88,8 +87,10 @@ export function makeScene(lvl: Lvl, W: number, H: number, board: { bx: number; b
       const onSide = r() < 0.5, x = onSide ? (r() < 0.5 ? bx / 2 : W - bx / 2) : bx + r() * bw, y = onSide ? by + r() * bh : (r() < 0.5 ? top + (by - top) / 2 : by + bh + (H - by - bh) / 2);
       const rad = Math.max(5, B * (0.16 + r() * 0.16)); s.rocks.push({ x, y, r: rad, pts: blob(r, x, y, rad, 9, 0.5) });
     }
-    const sc = Math.max(0.35, Math.min(1, B / 80));
-    [top + (by - top) / 2, by + bh + (H - by - bh) / 2].forEach((y, i) => { if (s.variant === 'top' && i === 0) return; s.ships.push({ x: r() * W, y, speed: 0.15 + r() * 0.2, kind: r() < 0.35 ? 1 : 0, dir: r() < 0.5 ? 1 : -1, s: sc }); });
+    // one ship at a time, sailing along a row of squares and across the board
+    const sc = rows ? Math.max(0.35, Math.min(1.1, cell / 26)) : Math.max(0.35, Math.min(1, B / 80));
+    const k = rows > 2 ? 1 + Math.floor(r() * (rows - 2)) : 0;
+    s.ships.push({ x: r() * W, y: rows ? rowY(k) : (top + H) / 2, speed: 0.18 + r() * 0.14, kind: r() < 0.35 ? 1 : 0, dir: r() < 0.5 ? 1 : -1, s: sc });
   } else {
     s.variant = pick(r, ['city', 'farm', 'split', 'split']);
     if (s.variant === 'city') s.cityZone = () => true;
@@ -118,7 +119,8 @@ export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
       ctx.save(); shadow(ctx, 8, 0, 4, 'rgba(150,80,10,.25)'); ctx.fillStyle = mix(pick(r, bands), '#2c2640', n);
       ctx.beginPath(); ctx.moveTo(x0, y); ctx.bezierCurveTo(x0 + len * 0.3, y - amp * 2, x0 + len * 0.7, y - amp * 2, x0 + len, y); ctx.bezierCurveTo(x0 + len * 0.6, y - amp * 0.5, x0 + len * 0.4, y - amp * 0.5, x0, y); ctx.fill(); ctx.restore();
     }
-    for (let i = 0; i < 26; i++) { const x = r() * W, y = top + r() * (H - top); ctx.strokeStyle = n > 0.5 ? 'rgba(200,190,255,.1)' : 'rgba(190,120,40,.25)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 12, y - 4, x + 26, y); ctx.stroke(); }
+    const gy = (y: number) => s.cell > 0 ? s.by + Math.round((y - s.by) / s.cell) * s.cell : y; // ripples sit on the square grid lines
+    for (let i = 0; i < 26; i++) { const x = r() * W, y = gy(top + r() * (H - top)); ctx.strokeStyle = n > 0.5 ? 'rgba(200,190,255,.1)' : 'rgba(190,120,40,.25)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 12, y - 4, x + 26, y); ctx.stroke(); }
     for (let i = 0; i < 16; i++) { const x = r() * W, y = top + r() * (H - top); ctx.fillStyle = mix('#6f8a3a', '#24382c', n); for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(x + (r() - 0.5) * 10, y + (r() - 0.5) * 5, 2 + r() * 2.5, 0, Math.PI * 2); ctx.fill(); } }
     for (const rd of s.roads) {
       ctx.save(); shadow(ctx, 6, 0, 3, 'rgba(80,40,0,.3)'); ctx.fillStyle = mix('#d9b98a', '#2a2638', n); ctx.fillRect(-10, rd.y - rd.h / 2 - 4, W + 20, rd.h + 8); ctx.restore();
@@ -148,26 +150,27 @@ export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
     }
   } else {
     ctx.fillStyle = mix('#d8b47a', '#2c2838', n); ctx.fillRect(0, top, W, H - top);
-    const u = Math.max(14, Math.min(30, B * 0.5));
-    for (let y = top - u * 2; y < H + u * 2; y += u * 2) for (let x = -u * 2; x < W + u * 2; x += u * 2) { // fields and olive trees
+    // everything sits on the square grid: each field is a block of 2×2 squares, furrows run across the squares, trees stand on square centres
+    const u = s.cell > 0 ? s.cell : 30;
+    const ox = s.bx - Math.ceil(s.bx / (u * 2)) * u * 2, oy = s.by - Math.ceil((s.by - top) / (u * 2)) * u * 2;
+    for (let y = oy; y < H + u * 2; y += u * 2) for (let x = ox; x < W + u * 2; x += u * 2) { // fields and olive trees
       if (s.cityZone(x + u, y + u) && !inBoard(x + u, y + u, u)) continue;
-      ctx.fillStyle = mix(pick(r, ['#a6c158', '#c8b04c', '#8fb04a', '#d39a4e', '#9cbd62']), '#28342c', n); ctx.fillRect(x + 1.5, y + 1.5, u * 2 - 3, u * 2 - 3);
-      const calm = inBoard(x + u, y + u, u * 1.2); // under the squares: plain fields, no furrows or trees, so numbers stay clear
-      ctx.strokeStyle = n > 0.5 ? 'rgba(0,0,0,.25)' : 'rgba(90,60,20,.22)'; ctx.lineWidth = 1; const v = r() < 0.5;
-      if (calm) { r(); r(); continue; }
-      for (let k = 4; k < u * 2 - 2; k += 4) { ctx.beginPath(); if (v) { ctx.moveTo(x + k, y + 3); ctx.lineTo(x + k, y + u * 2 - 3); } else { ctx.moveTo(x + 3, y + k); ctx.lineTo(x + u * 2 - 3, y + k); } ctx.stroke(); }
-      if (r() < 0.5) for (let k = 0; k < 3; k++) { const tx = x + u * (0.5 + r()), ty = y + u * (0.5 + r()); ctx.save(); shadow(ctx, 3, 1.5, 2); ctx.fillStyle = mix('#5f8a4a', '#203228', n); ctx.beginPath(); ctx.arc(tx, ty, u * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.restore(); ctx.fillStyle = mix('#8db46c', '#2e4636', n); ctx.beginPath(); ctx.arc(tx - u * 0.07, ty - u * 0.07, u * 0.13, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = mix(pick(r, ['#a6c158', '#c8b04c', '#8fb04a', '#d39a4e', '#9cbd62']), '#28342c', n); ctx.fillRect(x + 0.75, y + 0.75, u * 2 - 1.5, u * 2 - 1.5);
+      ctx.strokeStyle = n > 0.5 ? 'rgba(0,0,0,.25)' : 'rgba(90,60,20,.22)'; ctx.lineWidth = 1; const v = r() < 0.5, step = u / 5;
+      for (let k = step / 2; k < u * 2; k += step) { ctx.beginPath(); if (v) { ctx.moveTo(x + k, y + 2); ctx.lineTo(x + k, y + u * 2 - 2); } else { ctx.moveTo(x + 2, y + k); ctx.lineTo(x + u * 2 - 2, y + k); } ctx.stroke(); }
+      if (r() < 0.5) for (let k = 0; k < 3; k++) { const tx = x + u * (r() < 0.5 ? 0.5 : 1.5), ty = y + u * (r() < 0.5 ? 0.5 : 1.5);
+        if (inBoard(tx, ty, u * 0.4)) continue; /* trees only off the board, each on a square's centre */ ctx.save(); shadow(ctx, 3, 1.5, 2); ctx.fillStyle = mix('#5f8a4a', '#203228', n); ctx.beginPath(); ctx.arc(tx, ty, u * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.restore(); ctx.fillStyle = mix('#8db46c', '#2e4636', n); ctx.beginPath(); ctx.arc(tx - u * 0.07, ty - u * 0.07, u * 0.13, 0, Math.PI * 2); ctx.fill(); }
     }
-    for (let y = top - u; y < H + u; y += u * 1.5) for (let x = -u; x < W + u; x += u * 1.5) { // the town: flat roofs, some broken, rubble
-      if (!s.cityZone(x + u * 0.75, y + u * 0.75) || inBoard(x + u * 0.75, y + u * 0.75, u * 1.6)) continue;
-      ctx.fillStyle = mix('#a39b8c', '#24222c', n); ctx.fillRect(x, y, u * 1.5, u * 1.5);
+    for (let y = oy; y < H + u; y += u) for (let x = ox; x < W + u; x += u) { // the town: one building per square, flat roofs, some broken, rubble
+      if (!s.cityZone(x + u / 2, y + u / 2) || inBoard(x + u / 2, y + u / 2, u * 0.6)) continue;
+      ctx.fillStyle = mix('#a39b8c', '#24222c', n); ctx.fillRect(x, y, u, u);
       if (r() < 0.75) {
-        const w = u * (0.9 + r() * 0.45), h = u * (0.9 + r() * 0.45), ox = x + (u * 1.5 - w) / 2, oy = y + (u * 1.5 - h) / 2;
+        const w = u * (0.62 + r() * 0.26), h = u * (0.62 + r() * 0.26), ox = x + (u - w) / 2, oy = y + (u - h) / 2;
         ctx.save(); shadow(ctx, 5, 2, 3); ctx.fillStyle = mix(pick(r, ['#efe4cc', '#e2d3b4', '#f4ecdc', '#d9c9a8']), '#4a4658', n); ctx.fillRect(ox, oy, w, h); ctx.restore();
         if (r() < 0.45) { ctx.fillStyle = mix('#5a524a', '#0e0d14', n); ctx.beginPath(); ctx.moveTo(ox + w * 0.2, oy + h * 0.25); ctx.lineTo(ox + w * 0.75, oy + h * 0.15); ctx.lineTo(ox + w * 0.8, oy + h * 0.7); ctx.lineTo(ox + w * 0.35, oy + h * 0.8); ctx.closePath(); ctx.fill(); }
         else if (r() < 0.5) { ctx.fillStyle = mix('#6f9fb8', '#2a3a52', n); ctx.beginPath(); ctx.arc(ox + w * 0.75, oy + h * 0.28, u * 0.12, 0, Math.PI * 2); ctx.fill(); }
         else if (n > 0.5 && r() < 0.5) { ctx.fillStyle = '#ffd77a'; ctx.fillRect(ox + w * 0.4, oy + h * 0.4, 3, 3); }
-      } else for (let k = 0; k < 6; k++) { ctx.fillStyle = mix(pick(r, ['#cfc3a8', '#b3a68c', '#e0d6c0']), '#34303e', n); ctx.save(); ctx.translate(x + r() * u * 1.5, y + r() * u * 1.5); ctx.rotate(r() * 3); ctx.fillRect(-3, -2, 5 + r() * 4, 3 + r() * 3); ctx.restore(); }
+      } else for (let k = 0; k < 6; k++) { ctx.fillStyle = mix(pick(r, ['#cfc3a8', '#b3a68c', '#e0d6c0']), '#34303e', n); ctx.save(); ctx.translate(x + r() * u, y + r() * u); ctx.rotate(r() * 3); ctx.fillRect(-3, -2, 5 + r() * 4, 3 + r() * 3); ctx.restore(); }
     }
   }
   ctx.restore();
@@ -248,16 +251,21 @@ function ship(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, 
   if (n > 0.5) { ctx.fillStyle = '#ffd77a'; ctx.fillRect(-30, -2, 2, 2); ctx.fillRect(-26, -2, 2, 2); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(30, -6, 2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#4aff8a'; ctx.beginPath(); ctx.arc(30, 6, 2, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
 }
-export function drawLive(ctx: CanvasRenderingContext2D, s: Scene, n: number, t: number, dt: number) {
-  ctx.save(); clipBorder(ctx, s);
+/** What moves. Drawn twice a frame: 'border' (under nothing, moves things along) and, after the squares,
+    'board' (the same things where they pass over the squares, half see-through so numbers stay readable). */
+export function drawLive(ctx: CanvasRenderingContext2D, s: Scene, n: number, t: number, dt: number, pass: 'border' | 'board' = 'border') {
+  if (pass === 'board') { if (s.bw <= 0) return; dt = 0; ctx.save(); ctx.beginPath(); ctx.rect(s.bx, s.by, s.bw, s.bh); ctx.clip(); ctx.globalAlpha = 0.5; }
+  else { ctx.save(); clipBorder(ctx, s); }
   const B = Math.min(s.bx, s.by - s.top);
   if (s.lvl === 'iraq') {
-    const sc = Math.max(0.4, Math.min(1, s.roads[0] ? s.roads[0].h / 30 : 1));
+    const sc = Math.max(0.4, Math.min(1.2, s.roads[0] ? s.roads[0].h / 30 : 1));
+    for (const d of s.dust) { d.x += d.v * dt; if (d.x - d.r > s.W) d.x = -d.r; const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r); g.addColorStop(0, n > 0.5 ? 'rgba(120,110,150,.1)' : 'rgba(250,225,170,.32)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill(); }
     for (const tr of s.trucks) { const rd = s.roads[tr.road], d = rd.dir; tr.x += tr.speed * d * dt; if (tr.x > s.W + 60) tr.x -= s.W + 120; if (tr.x < -60) tr.x += s.W + 120; truck(ctx, tr.x, rd.y + d * rd.h * 0.22, d, tr.kind, n, sc); }
   } else if (s.lvl === 'hormuz') {
     ctx.fillStyle = n > 0.5 ? 'rgba(140,170,230,.15)' : 'rgba(255,255,255,.35)';
     const r = rng(s.seed + 3);
-    for (let i = 0; i < 50; i++) { const y = s.top + r() * (s.H - s.top), sp = 0.2 + r() * 0.3, w = 8 + r() * 18, x = ((r() * s.W + t * sp) % (s.W + 60)) - 30; ctx.beginPath(); ctx.ellipse(x, y + Math.sin(t * 0.03 + i) * 1.5, w, 1.4, 0, 0, Math.PI * 2); ctx.fill(); }
+    const gy = (y: number) => s.cell > 0 && s.bw > 0 ? s.by + Math.round((y - s.by) / s.cell) * s.cell : y; // wave lines run along the square grid
+    for (let i = 0; i < 50; i++) { const y = gy(s.top + r() * (s.H - s.top)), sp = 0.2 + r() * 0.3, w = 8 + r() * 18, x = ((r() * s.W + t * sp) % (s.W + 60)) - 30; ctx.beginPath(); ctx.ellipse(x, y + Math.sin(t * 0.03 + i) * 1.5, w, 1.4, 0, 0, Math.PI * 2); ctx.fill(); }
     for (const sh of s.ships) { sh.x += sh.speed * sh.dir * dt; if (sh.x > s.W + 80) sh.x = -80; if (sh.x < -80) sh.x = s.W + 80; ship(ctx, sh.x, sh.y + Math.sin(t * 0.04 + sh.y) * 1, sh.dir, sh.kind, n, sh.s); }
   } else {
     if (n > 0.3) for (const f of s.fires) { const k = 0.8 + 0.3 * Math.sin(t * 0.25 + f.phase), R = Math.max(10, B * 0.3) * k; const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, R); g.addColorStop(0, 'rgba(255,150,60,.75)'); g.addColorStop(1, 'rgba(255,120,40,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, R, 0, Math.PI * 2); ctx.fill(); }

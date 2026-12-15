@@ -7,10 +7,10 @@ export default function ImportPage() {
       <h2>From Substack</h2>
       <ol style={{ margin: '0 0 16px', paddingLeft: 20, color: 'var(--a-muted)' }}>
         <li>On Substack, open Settings → Import/Export → <strong>Export</strong>, and download the zip they email you.</li>
-        <li>Upload it below. You’ll see every post first and can choose its section before anything is imported.</li>
+        <li>Upload it below. You’ll see every article first and can choose its section before anything is imported.</li>
       </ol>
       <SubstackImport sections={SECTIONS.map(s => ({ slug: s.slug, name: s.name }))} />
-      <p className="help" style={{ marginTop: 16 }}>Imported posts keep their original dates and are never emailed. Importing the same zip twice updates posts instead of duplicating them. Your Substack email list is not imported: readers sign up here themselves.</p>
+      <p className="help" style={{ marginTop: 16 }}>Imported articles keep their original dates and are never emailed. Importing the same zip twice updates articles instead of duplicating them. Your Substack email list is not imported: readers sign up here themselves.</p>
     </div>
     <div className="panel">
       <h2>Single articles</h2>

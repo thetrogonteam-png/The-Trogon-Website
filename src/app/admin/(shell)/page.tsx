@@ -16,7 +16,7 @@ export default async function AdminHome() {
   const setup = [
     !emailConfigured() && 'Email sending isn’t connected yet (RESEND_API_KEY). Newsletters, welcome and password-reset emails are only written to the server log.',
     !briefKey && 'Your brief script can’t post to the site yet. Create a key in Settings.',
-    process.env.VERCEL && !process.env.CRON_SECRET && 'Scheduled posts need CRON_SECRET (in Vercel and in your GitHub repo secrets) to publish on time.',
+    process.env.VERCEL && !process.env.CRON_SECRET && 'Scheduled articles need CRON_SECRET (in Vercel and in your GitHub repo secrets) to publish on time.',
   ].filter(Boolean) as string[];
   return (<>
     <div className="adm-head"><div><h1>Home</h1><p>Last 30 days</p></div><Link className="abtn primary" href="/admin/posts/new" prefetch={false}>New draft</Link></div>

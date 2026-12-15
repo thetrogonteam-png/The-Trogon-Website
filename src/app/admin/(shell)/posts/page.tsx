@@ -19,13 +19,13 @@ export default async function Posts({ searchParams }: { searchParams: Promise<{ 
   ]);
   const n = (s: string) => counts.find(c => c.status === s)?.n || 0;
   return (<>
-    <div className="adm-head"><div><h1>Posts</h1></div><Link className="abtn primary" href="/admin/posts/new" prefetch={false}>New draft</Link></div>
+    <div className="adm-head"><div><h1>Articles</h1></div><Link className="abtn primary" href="/admin/posts/new" prefetch={false}>New draft</Link></div>
     <nav className="tabs">
       <Link href="/admin/posts" aria-current={tab === 'published' ? 'page' : undefined}>Published<span className="n">{n('published')}</span></Link>
       <Link href="/admin/posts?tab=scheduled" aria-current={tab === 'scheduled' ? 'page' : undefined}>Scheduled<span className="n">{n('scheduled')}</span></Link>
       <Link href="/admin/posts?tab=drafts" aria-current={tab === 'drafts' ? 'page' : undefined}>Drafts<span className="n">{n('draft')}</span></Link>
     </nav>
-    <form className="toolbar-row"><input type="hidden" name="tab" value={tab} /><input className="field" name="q" defaultValue={term} placeholder="Search posts" style={{ maxWidth: 320 }} /><button className="abtn">Search</button></form>
+    <form className="toolbar-row"><input type="hidden" name="tab" value={tab} /><input className="field" name="q" defaultValue={term} placeholder="Search articles" style={{ maxWidth: 320 }} /><button className="abtn">Search</button></form>
     {!rows.length ? <div className="rows"><div className="empty-state"><h3>{tab === 'drafts' ? 'No drafts' : tab === 'scheduled' ? 'Nothing scheduled' : 'Nothing published yet'}</h3><p>Start a new draft, or bring in your Substack archive from <Link href="/admin/import" style={{ color: 'var(--teal)' }}>Import</Link>.</p></div></div> : (
       <div className="rows">{rows.map(r => (
         <div className="row" key={r.id}>

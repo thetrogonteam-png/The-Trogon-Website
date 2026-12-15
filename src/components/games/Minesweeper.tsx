@@ -323,6 +323,7 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
           if (flip < 0) { ctx.fillStyle = 'rgba(40,25,10,.45)'; ctx.fillRect(-C / 2 + 1, -C / 2 + 1, C - art.gap, C - art.gap - art.d); } // the underside
           ctx.restore();
         }
+        drawLive(ctx, sc, n, s.t, 0, 'board'); // ships, trucks and dust where they pass over the squares
       }
       for (const b of s.bursts) drawBurst(ctx, b);
       // top bar

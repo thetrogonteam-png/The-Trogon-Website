@@ -67,7 +67,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   const img = new ImageResponse(
     (
-      <div style={{ width: 1080, height: 1080, display: 'flex', flexDirection: 'column', background: '#fdfbf6', position: 'relative', fontFamily: 'Roboto Slab' }}>
+      <div style={{ width: 1080, height: 1080, display: 'flex', flexDirection: 'column', background: '#ffffff', position: 'relative', fontFamily: 'Roboto Slab' }}>
         <div style={{ display: 'flex', height: 10, background: TEAL }} />
         <div style={{ display: 'flex', flexDirection: 'column', padding: '30px 70px 0' }}>
           <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: 16, borderBottom: '1px solid #222' }}>
@@ -82,7 +82,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           {text && <div style={{ display: 'flex', marginTop: 22, padding: '0 6px', fontSize: 30, lineHeight: 1.55, color: '#1d1d1d' }}>{'\u00a0\u00a0\u00a0' + text}</div>}
         </div>
         {/* fade toward the bottom, then the call to read on */}
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 210, display: 'flex', backgroundImage: 'linear-gradient(to bottom, rgba(253,251,246,0) 0%, rgba(253,251,246,0.85) 40%, #fdfbf6 62%)' }} />
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 210, display: 'flex', backgroundImage: 'linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.85) 40%, #ffffff 62%)' }} />
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 42, display: 'flex', justifyContent: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', background: TEAL, color: '#ffffff', borderRadius: 999, padding: '16px 38px', fontFamily: 'Merriweather', fontWeight: 900, fontSize: 27, boxShadow: '0 6px 18px rgba(14,100,98,.35)' }}>Read the full article at thetrogon.com</div>
         </div>

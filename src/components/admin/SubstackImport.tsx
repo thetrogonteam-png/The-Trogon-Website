@@ -34,7 +34,7 @@ export function SubstackImport({ sections }: { sections: { slug: string; name: s
     const out: Result = { imported: 0, updated: 0, subsAdded: 0, mediaDownloaded: 0, warnings: [] };
     try {
       for (let i = 0; i < todo.length; i++) {
-        setBusy(`Importing post ${i + 1} of ${todo.length}: ${todo[i].title}${media ? ' (copying images and PDFs)' : ''}…`);
+        setBusy(`Importing article ${i + 1} of ${todo.length}: ${todo[i].title}${media ? ' (copying images and PDFs)' : ''}…`);
         const j = await call({ action: 'post', id: todo[i].id, section: todo[i].section, media });
         if (j.updated) out.updated++; else out.imported++;
         out.mediaDownloaded += j.media; out.warnings.push(...j.warnings);
@@ -42,13 +42,13 @@ export function SubstackImport({ sections }: { sections: { slug: string; name: s
       await call({ action: 'finish' });
       setRes(out); setPv(null);
     } catch (e: any) {
-      setErr(`${e.message}. Posts imported so far are saved; you can run the import again to continue.`);
+      setErr(`${e.message}. Articles imported so far are saved; you can run the import again to continue.`);
     } finally { setBusy(null); }
   };
 
   if (res) return (
     <div className="notice">
-      <strong>Done.</strong> {res.imported} posts imported{res.updated ? `, ${res.updated} updated` : ''}, {res.mediaDownloaded} images/PDFs copied to your storage.
+      <strong>Done.</strong> {res.imported} articles imported{res.updated ? `, ${res.updated} updated` : ''}, {res.mediaDownloaded} images/PDFs copied to your storage.
       {res.warnings.length > 0 && <details style={{ marginTop: 8 }}><summary>{res.warnings.length} note(s)</summary><ul>{res.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
       <div style={{ marginTop: 10, display: 'flex', gap: 8 }}><Link className="abtn primary" href="/admin/posts">See posts</Link></div>
     </div>);
@@ -74,7 +74,7 @@ export function SubstackImport({ sections }: { sections: { slug: string; name: s
         </table>
       </div>
       <label className="check"><input type="checkbox" checked={media} onChange={e => setMedia(e.target.checked)} /><span>Copy images and PDFs onto your server (recommended, so nothing breaks if you close Substack)</span></label>
-      <div style={{ display: 'flex', gap: 8 }}><button className="abtn primary" onClick={run} disabled={!rows.some(r => r.include)}>Import {rows.filter(r => r.include).length} posts</button><button className="abtn" onClick={() => setPv(null)}>Cancel</button></div>
+      <div style={{ display: 'flex', gap: 8 }}><button className="abtn primary" onClick={run} disabled={!rows.some(r => r.include)}>Import {rows.filter(r => r.include).length} articles</button><button className="abtn" onClick={() => setPv(null)}>Cancel</button></div>
     </>)}
   </>);
 }

@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 export function AdminNav({ counts }: { counts: { drafts: number; subs: number } }) {
   const p = usePathname();
   const items: [string, string, number?][] = [
-    ['/admin', 'Dashboard'], ['/admin/home', 'Home page'], ['/admin/posts', 'Posts', counts.drafts || undefined], ['/admin/stats', 'Stats'],
+    ['/admin', 'Dashboard'], ['/admin/home', 'Home page'], ['/admin/posts', 'Articles', counts.drafts || undefined], ['/admin/stats', 'Stats'],
     ['/admin/subscribers', 'Accounts', counts.subs],
     ['/admin/briefs', 'Briefs'], ['/admin/pages', 'Pages'], ['/admin/import', 'Import'], ['/admin/settings', 'Settings'],
   ];

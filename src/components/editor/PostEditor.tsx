@@ -209,7 +209,7 @@ export function PostEditor({ post, sections, audience, paidEnabled, emailReady, 
       <DialogHost />
       <header className="ed-top">
         <div className="l">
-          <Link className="abtn ghost" href="/admin/posts" onClick={async e => { if (save !== 'saved') { e.preventDefault(); await doSave('manual'); router.push('/admin/posts'); } }}>← Posts</Link>
+          <Link className="abtn ghost" href="/admin/posts" onClick={async e => { if (save !== 'saved') { e.preventDefault(); await doSave('manual'); router.push('/admin/posts'); } }}>← Articles</Link>
           <span className="status" role="status" style={save === 'error' ? { color: 'var(--danger)' } : undefined}>
             {status === 'published' ? 'Published' : status === 'scheduled' ? 'Scheduled' : 'Draft'} · {statusText}
           </span>
