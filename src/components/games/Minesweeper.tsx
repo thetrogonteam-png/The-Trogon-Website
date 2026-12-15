@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { makeScene, drawGround, drawLive, makeTile, numColor, type Scene } from './msScenes';
+import { makeScene, drawGround, drawLive, makeBoardArt, digNumColor, numColor, type Scene } from './msScenes';
 
 /* Minesweeper in paper cut-out scenery that changes every game. Iraq (easy: desert and highway, roadside bombs) ·
    Strait of Hormuz (medium: open sea and rocky coast, sea mines) · Syria (hard: ruined town and farmland, landmines).
@@ -123,7 +123,7 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
   const sound = useRef<ReturnType<typeof makeSound> | null>(null);
   const grain = useRef<HTMLCanvasElement | null>(null);
   const groundArt = useRef<Record<string, HTMLCanvasElement>>({});
-  const tileArt = useRef<Record<string, ReturnType<typeof makeTile>>>({});
+  const tileArt = useRef<Record<string, ReturnType<typeof makeBoardArt>>>({});
   const menuScenes = useRef<Partial<Record<Lvl, Scene>>>({});
   const reduced = useRef(false);
   const g = useRef({
@@ -283,41 +283,44 @@ export function Minesweeper({ initialBest, shareUrl }: { initialBest: Best; shar
       if (!menu) {
         const cols = menu ? MENU_BOARD.cols : s.cfg.cols, rows = menu ? MENU_BOARD.rows : s.cfg.rows, C = menu ? MENU_BOARD.cell : s.cell;
         const bx = sc.bx, by = sc.by, total = cols * rows;
-        const tk = `${lv}-${C}-${nightKey}-${dpr}`; const tile = (tileArt.current[tk] ??= makeTile(lv, C, nightKey, dpr));
-        const face = (C - 2.5 - tile.d) / 2 + 1; // middle of a tile's top face
+        // squares are pieces of the ground: copied square by square from the raised or dug-down picture
+        const tk = `${gk}-${C}-${cols}x${rows}-${dpr}`;
+        if (!tileArt.current[tk]) { tileArt.current = {}; tileArt.current[tk] = makeBoardArt(groundArt.current[gk], sc, nightKey ? 0.85 : 0, dpr, cols, rows); }
+        const art = tileArt.current[tk];
+        const cell = (src: HTMLCanvasElement, x: number, y: number) => ctx.drawImage(src, x * dpr, y * dpr, C * dpr, C * dpr, x, y, C, C);
+        const face = (C - art.gap - art.d) / 2 + 1; // middle of a square's top face
+        const rad = Math.max(2, C * 0.1);
         const setFont = (k: number) => { ctx.font = `900 ${Math.round(C * k)}px Merriweather, Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; };
         for (let i = 0; i < total; i++) {
           const x = bx + (i % cols) * C, y = by + Math.floor(i / cols) * C;
-          if (!menu && s.open[i]) {
+          if (s.open[i] && now - s.openAt[i] >= 0) {
+            cell(art.dug, x, y);
             if (s.mine[i] && (s.mode === 'lost' || s.mode === 'won')) {
-              if (i === s.hit) { ctx.fillStyle = 'rgba(214,58,44,.5)'; ctx.fillRect(x, y, C, C); }
+              if (i === s.hit) { ctx.fillStyle = 'rgba(214,58,44,.55)'; ctx.fillRect(x, y, C, C); }
               if (s.mark[i] === 1) drawFlag(ctx, x + C / 2, y + C / 2, C, n); else drawHazard(ctx, lv, x + C / 2, y + C / 2, C, n, s.t);
             } else if (s.adj[i] && now - s.openAt[i] > 90) {
               setFont(0.6); const tx = x + C / 2, ty = y + C / 2 + C * 0.04, txt = String(s.adj[i]);
-              ctx.fillStyle = n > 0.5 ? 'rgba(0,0,0,.45)' : 'rgba(80,50,20,.18)'; ctx.fillText(txt, tx + 0.5, ty + Math.max(1, C * 0.04)); // paper shadow
-              ctx.fillStyle = numColor(lv, s.adj[i], n); ctx.fillText(txt, tx, ty);
+              ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(txt, tx + 0.5, ty + Math.max(1, C * 0.045)); // shadow, for contrast on the ground
+              ctx.fillStyle = digNumColor(lv, s.adj[i]); ctx.fillText(txt, tx, ty);
             }
             continue;
           }
-          const hov = !menu && i === s.hover && s.mode === 'play', pr = !menu && i === s.press && s.mode === 'play';
-          const lift = pr ? tile.d * 0.7 : hov ? -1 : 0;
-          ctx.drawImage(tile.cv, x - tile.pad, y - tile.pad + lift, C + tile.pad * 2, C + tile.pad * 2);
-          const v = ((i * 2654435761) >>> 0) % 5 / 100; // slight variation between sheets of paper
-          if (v || hov) { ctx.fillStyle = hov ? 'rgba(255,255,255,.16)' : `rgba(0,0,0,${v})`; ctx.beginPath(); ctx.roundRect(x + 1, y + 1 + lift, C - 2.5, C - 2.5 - tile.d, Math.max(2, C * 0.08)); ctx.fill(); }
-          if (menu) continue;
-          if (s.mark[i] === 1) drawFlag(ctx, x + C / 2, y + face + lift, C, n);
-          else if (s.mark[i] === 2) { setFont(0.55); ctx.fillStyle = n > 0.5 ? '#ffffff' : numColor(lv, 8, 0); ctx.fillText('?', x + C / 2, y + face + 1 + lift); }
+          cell(art.raised, x, y);
+          const hov = i === s.hover && s.mode === 'play', pr = i === s.press && s.mode === 'play';
+          if (hov || pr) { ctx.fillStyle = pr ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.roundRect(x + 1, y + 1, C - art.gap, C - art.gap - art.d, rad); ctx.fill(); }
+          if (s.mark[i] === 1) drawFlag(ctx, x + C / 2, y + face, C, n);
+          else if (s.mark[i] === 2) { setFont(0.55); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillText('?', x + C / 2 + 0.5, y + face + 2); ctx.fillStyle = '#ffffff'; ctx.fillText('?', x + C / 2, y + face + 1); }
           if (s.mode === 'lost' && s.mark[i] === 1 && !s.mine[i]) { ctx.strokeStyle = '#d63a2c'; ctx.lineWidth = Math.max(2, C * 0.08); ctx.beginPath(); ctx.moveTo(x + C * 0.2, y + C * 0.2); ctx.lineTo(x + C * 0.8, y + C * 0.8); ctx.moveTo(x + C * 0.8, y + C * 0.2); ctx.lineTo(x + C * 0.2, y + C * 0.8); ctx.stroke(); }
         }
-        // squares just cleared: the paper peels up and flips away
-        if (!menu) for (let i = 0; i < total; i++) {
+        // squares just cleared: the piece of ground lifts out and tumbles away
+        for (let i = 0; i < total; i++) {
           if (!s.open[i] || (s.mine[i] && s.mode !== 'play')) continue;
-          const k = (now - s.openAt[i]) / 300; if (k < 0 || k >= 1) { if (k < 0) { const x = bx + (i % cols) * C, y = by + Math.floor(i / cols) * C; ctx.drawImage(tile.cv, x - tile.pad, y - tile.pad, C + tile.pad * 2, C + tile.pad * 2); } continue; }
+          const k = (now - s.openAt[i]) / 300; if (k < 0 || k >= 1) continue;
           const x = bx + (i % cols) * C, y = by + Math.floor(i / cols) * C, side = i % 2 ? 1 : -1, flip = Math.cos(k * Math.PI);
           ctx.save(); ctx.globalAlpha = 1 - k * k;
           ctx.translate(x + C / 2 + side * k * C * 0.35, y + C / 2 - k * C * 0.55 + k * k * C * 0.25); ctx.rotate(side * k * 0.9); ctx.scale(1 - k * 0.15, flip * (1 - k * 0.15));
-          ctx.drawImage(tile.cv, -C / 2 - tile.pad, -C / 2 - tile.pad, C + tile.pad * 2, C + tile.pad * 2);
-          if (flip < 0) { ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(-C / 2 + 1, -C / 2 + 1, C - 2.5, C - 2.5 - tile.d); } // the back of the paper
+          ctx.drawImage(art.raised, x * dpr, y * dpr, C * dpr, C * dpr, -C / 2, -C / 2, C, C);
+          if (flip < 0) { ctx.fillStyle = 'rgba(40,25,10,.45)'; ctx.fillRect(-C / 2 + 1, -C / 2 + 1, C - art.gap, C - art.gap - art.d); } // the underside
           ctx.restore();
         }
       }

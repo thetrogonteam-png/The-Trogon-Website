@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
+import { hiddenNow,
   BLOCK_LABELS, ROW_PRESETS, newBlock, newRow, setRowPreset, resolveLayout, phoneBlocks, uid,
   type Article, type Block, type BlockType, type HomeLayout, type Row, type RowPreset, type SlotSource, type StoryStyle,
 } from '@/lib/homeLayout';
@@ -113,11 +113,13 @@ export function HomeBuilder({ initial, hasDraft, articles, popularIds, sections 
     else if (b.type === 'text') body = <p className="hb-txt">{b.title && <strong>{b.title} </strong>}{b.body.slice(0, 90)}</p>;
     else if (b.type === 'mostRead') body = <p className="hb-txt">Top {b.count} most-read articles</p>;
     return (
-      <div className={`hb-block ${sel?.kind === 'block' && sel.id === b.id ? 'sel' : ''} ${hidden ? 'hid' : ''}`} draggable
+      <div className={`hb-block ${sel?.kind === 'block' && sel.id === b.id ? 'sel' : ''} ${hidden || hiddenNow(b) ? 'hid' : ''}`} draggable
         onDragStart={e => { e.dataTransfer.setData('text/plain', b.id); e.dataTransfer.effectAllowed = 'move'; setDrag(b.id); }} onDragEnd={() => setDrag(null)}
         onClick={e => { e.stopPropagation(); setSel({ kind: 'block', id: b.id }); }} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && setSel({ kind: 'block', id: b.id })}
         aria-label={`${BLOCK_LABELS[b.type].name}. Click to edit, drag to move.`}>
         <div className="hb-block-head"><span className="hb-grip" aria-hidden="true">⠿</span>{BLOCK_LABELS[b.type].name}
+          {b.hidden && <span className={`hb-later ${hiddenNow(b) ? '' : 'live'}`}>{!hiddenNow(b) ? 'Showing now' : b.showOn ? `Hidden · shows ${new Date(b.showOn).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Hidden'}</span>}
+          {mode !== 'phone' && <button className="hb-eye" title={b.hidden ? 'Show this block to readers' : 'Hide this block from readers and keep it for later'} onClick={e => { e.stopPropagation(); patchBlock(b.id, { hidden: !b.hidden, showOn: null } as any); }}>{b.hidden ? 'Unhide' : 'Hide'}</button>}
           {mode === 'phone' && <button className="hb-eye" onClick={e => { e.stopPropagation(); togglePhoneHidden(b.id); }}>{hidden ? 'Show on phones' : 'Hide on phones'}</button>}
         </div>
         {body}
@@ -270,6 +272,7 @@ function Versions({ onClose, onRestore }: { onClose: () => void; onRestore: (l: 
 }
 
 /* ---------- Block settings ---------- */
+const toLocalInput = (iso: string) => { const d = new Date(iso); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 function Inspector({ b, articles, sections, secName, onChange, onDelete, onDuplicate, onUp, onDown, place, places, onMoveTo }: {
   b: Block; articles: Article[]; sections: Sec[]; secName: (s: string) => string;
   onChange: (p: Partial<Block>) => void; onDelete: () => void; onDuplicate: () => void; onUp: () => void; onDown: () => void;
@@ -348,6 +351,18 @@ function Inspector({ b, articles, sections, secName, onChange, onDelete, onDupli
         {field('Text', <textarea className="field" rows={5} value={b.body} onChange={e => onChange({ body: e.target.value } as any)} />, 'Leave a blank line between paragraphs.')}
       </>)}
       {(b.type === 'briefs' || b.type === 'signup' || b.type === 'games') && <p className="help">This block has no settings. Move it wherever you like.</p>}
+      <div className="form-row hb-vis" style={{ marginTop: 16 }}>
+        <label className="lbl">Visibility</label>
+        <label className="check"><input type="checkbox" checked={!!b.hidden} onChange={e => onChange({ hidden: e.target.checked, showOn: null } as any)} /><span>Hide from readers (save for later)</span></label>
+        {b.hidden && <>
+          <label className="lbl" style={{ marginTop: 10 }}>Show automatically on <span style={{ fontWeight: 400 }}>(optional)</span></label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input className="field" type="datetime-local" value={b.showOn ? toLocalInput(b.showOn) : ''} onChange={e => onChange({ showOn: e.target.value ? new Date(e.target.value).toISOString() : null } as any)} />
+            {b.showOn && <button className="abtn ghost" onClick={() => onChange({ showOn: null } as any)}>Clear</button>}
+          </div>
+          <p className="help">{b.showOn ? (Date.parse(b.showOn) <= Date.now() ? 'That time has passed, so readers see this block now.' : 'It appears on the home page by itself at that time (your local time). Publish the home page for this to take effect.') : 'Readers won’t see this block until you unhide it and publish. Its articles go to the other blocks meanwhile.'}</p>
+        </>}
+      </div>
       {places.length > 1 && field('Place', <select className="field" value={place} onChange={e => onMoveTo(e.target.value)}>{places.map(p => <option key={p.v} value={p.v}>{p.label}</option>)}</select>, 'Moves this block to another row or column (handy on a phone, where dragging doesn’t work).')}
       <div className="hb-insp-acts">
         <button className="abtn" onClick={onUp}>Move up</button><button className="abtn" onClick={onDown}>Move down</button>

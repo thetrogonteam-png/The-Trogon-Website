@@ -15,7 +15,8 @@ export type SlotSource =
 
 export type StoryStyle = 'lead' | 'image-top' | 'image-left' | 'headline-summary' | 'headline';
 
-export type Block = { id: string } & (
+/** hidden: saved for later, readers don't see it. showOn: when set, a hidden block appears by itself from that moment. */
+export type Block = { id: string; hidden?: boolean; showOn?: string | null } & (
   | { type: 'package'; slots: SlotSource[]; imageSide: 'right' | 'left'; boxed: boolean; boxTitle: string; boxFooter: boolean }
   | { type: 'story'; slot: SlotSource; style: StoryStyle }
   | { type: 'grid'; slots: SlotSource[]; columns: 2 | 3 | 4; style: 'image-top' | 'headline-summary' | 'headline' }
@@ -95,6 +96,16 @@ export function setRowPreset(row: Row, preset: RowPreset): Row {
   return { ...row, preset, columns: cols };
 }
 
+/** Is this block kept off the page right now? */
+export function hiddenNow(b: Block, now = Date.now()) {
+  return !!b.hidden && !(b.showOn && Date.parse(b.showOn) <= now);
+}
+/** The layout readers get: blocks saved for later are taken out (so they don't use up articles), and empty rows go. */
+export function forReaders(l: HomeLayout, now = Date.now()): HomeLayout {
+  const rows = l.rows.map(r => ({ ...r, columns: r.columns.map(c => c.filter(b => !hiddenNow(b, now))) }))
+    .filter(r => r.columns.some(c => c.length));
+  return { ...l, rows };
+}
 export function allBlocks(l: HomeLayout): Block[] {
   return l.rows.flatMap(r => r.columns.flat());
 }

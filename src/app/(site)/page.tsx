@@ -5,14 +5,14 @@ import { HomeView } from '@/components/home/HomeView';
 import { latest, lockedSet, popular, type PostTeaser } from '@/lib/posts';
 import { currentUser } from '@/lib/auth';
 import { publishedLayout, draftLayout } from '@/lib/homeStore';
-import { resolveLayout, type Article } from '@/lib/homeLayout';
+import { resolveLayout, forReaders, type Article } from '@/lib/homeLayout';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ preview?: string }> }) {
   const user = await currentUser();
   const preview = (await searchParams).preview === 'draft' && user?.role === 'admin';
-  const [posts, pop, layout] = await Promise.all([latest(200), popular(14, 20), preview ? draftLayout().then(d => d.layout) : publishedLayout()]);
+  const [posts, pop, layout] = await Promise.all([latest(200), popular(14, 20), (preview ? draftLayout().then(d => d.layout) : publishedLayout()).then(l => forReaders(l))]);
   if (!posts.length) return (<><Header /><main id="main" className="wrap"><div className="empty">The first articles are on their way.</div></main></>);
   const articles = posts as unknown as Article[];
   const resolved = resolveLayout(layout, articles, pop.map(p => p.id));

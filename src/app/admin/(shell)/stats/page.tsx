@@ -19,7 +19,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
       <div className="tile"><div className="v">{o!.subs.toLocaleString()}</div><div className="l">Total accounts</div></div>
     </div>
     <div className="panel"><h2>Page views per day</h2><AreaChart data={views.map(v => ({ day: v.day, v: v.views }))} label="Page views per day" unit="views" /></div>
-    <div className="panel"><h2>Total accounts</h2><AreaChart data={subs.map(v => ({ day: v.day, v: v.total }))} label="Total accounts per day" unit="accounts" /></div>
+    <div className="panel"><h2>Total accounts</h2><AreaChart data={subs.map(v => ({ day: v.day, v: v.total, v2: v.everyone }))} label="Total accounts per day" unit="accounts" first="Accounts" second="Accounts + email-only" /></div>
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.5fr) minmax(0,1fr)', gap: 18 }}>
       <div className="panel"><h2>Articles</h2>
         <table className="data"><thead><tr><th>Article</th><th className="num">Views</th><th className="num">Read to end</th></tr></thead>

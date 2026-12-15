@@ -147,6 +147,16 @@
 .achart-cross { stroke: var(--a-muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .achart-tip { position: absolute; transform: translateX(-50%); background: var(--ink); color: var(--paper); font: 12px/1.35 var(--head); padding: 6px 10px; border-radius: 6px; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
 .achart-tip span { display: block; opacity: .75; font-size: 11px; }
+.achart-tip span.r { opacity: 1; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.achart-line2 { fill: none; stroke: #b8711a; stroke-width: 2; stroke-dasharray: 6 4; stroke-linejoin: round; }
+.achart-dot2 { fill: #b8711a; stroke: var(--paper); stroke-width: 2; }
+.achart-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 13px var(--head); color: var(--a-muted); margin: 0 0 8px; }
+.achart-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.achart-legend b { color: var(--ink); }
+.achart-legend i, .achart-tip i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--teal); }
+.achart-legend i.k2, .achart-tip i.k2 { border-top: 2px dashed #b8711a; }
+[data-theme="dark"] .achart-line2, [data-theme="dark"] .achart-legend i.k2, [data-theme="dark"] .achart-tip i.k2 { stroke: #e0a050; border-top-color: #e0a050; }
+[data-theme="dark"] .achart-dot2 { fill: #e0a050; }
 .achart-table { margin-top: 8px; font-size: 12.5px; color: var(--a-muted); }
 .achart-table summary { cursor: pointer; }
 .achart-table table { margin-top: 8px; max-height: 260px; }
@@ -175,6 +185,9 @@
 .hb-block:hover { border-color: color-mix(in srgb, var(--teal) 55%, var(--a-line)); background: color-mix(in srgb, var(--teal) 3%, var(--paper)); }
 .hb-block.sel { border-color: var(--teal); box-shadow: 0 0 0 2px color-mix(in srgb, var(--teal) 30%, transparent); }
 .hb-block.hid { opacity: .45; }
+.hb-later { font: 700 10px var(--head); text-transform: uppercase; letter-spacing: .04em; background: #f3e3c6; color: #7a4a0c; border-radius: 4px; padding: 2px 6px; }
+.hb-later.live { background: color-mix(in srgb, var(--teal) 14%, var(--paper)); color: var(--teal-ink); }
+.hb-block.hid .hb-later, .hb-block.hid .hb-eye { opacity: 1; }
 .hb-block-head { display: flex; align-items: center; gap: 6px; font: 700 12px var(--head); color: var(--teal-ink); margin-bottom: 4px; }
 .hb-grip { color: var(--a-muted); font-size: 13px; }
 .hb-eye { margin-left: auto; background: none; border: 1px solid var(--a-line); border-radius: 6px; font: 700 11px var(--head); padding: 3px 7px; cursor: pointer; color: var(--a-muted); }

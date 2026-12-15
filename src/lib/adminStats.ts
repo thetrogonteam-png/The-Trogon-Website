@@ -17,8 +17,10 @@ export async function dailyViews(days = 30, postId?: number) {
     LEFT JOIN (SELECT day, count(*) n FROM events WHERE kind='view' ${postId ? 'AND post_id=$2' : ''} GROUP BY day) v ON v.day = d::date ORDER BY d`, postId ? [days, postId] : [days]);
 }
 export async function dailySubs(days = 30) {
-  return q<{ day: string; total: number }>(`SELECT to_char(d, 'YYYY-MM-DD') AS day,
-    (SELECT count(*)::int FROM users WHERE role IN ('reader','admin') AND signed_up_at < d + interval '1 day') AS total
+  // total: accounts. everyone: accounts plus people on the email list without an account (counted from the day they were added)
+  return q<{ day: string; total: number; everyone: number }>(`SELECT to_char(d, 'YYYY-MM-DD') AS day,
+    (SELECT count(*)::int FROM users WHERE role IN ('reader','admin') AND signed_up_at < d + interval '1 day') AS total,
+    (SELECT count(*)::int FROM users WHERE (role IN ('reader','admin') AND signed_up_at < d + interval '1 day') OR (password_hash IS NULL AND created_at < d + interval '1 day')) AS everyone
     FROM generate_series(CURRENT_DATE - ($1::int - 1), CURRENT_DATE, interval '1 day') d ORDER BY d`, [days]);
 }
 export async function topPosts(days = 30, n = 10) {

@@ -1,4 +1,5 @@
-/* Minesweeper look: a clean paper board inside a scenic border that changes every game.
+/* Minesweeper look: one landscape fills the whole game, and the squares are pieces of that ground.
+   Unopened squares are raised pieces of the ground with a gap around each; cleared squares are dug-down patches.
    Iraq: desert dunes and a highway with trucks · Hormuz: turquoise sea, rocky coast, waves and ships ·
    Syria: a ruined town and farmland, drifting dust and smoke.
    The squares are thick paper tiles, bright for each place; cleared squares are plain light ground with a few small details.
@@ -56,6 +57,10 @@ export function numColor(lvl: Lvl, k: number, night: number) {
   const p = PALETTE[lvl].num, t = (k - 1) / 7;
   return night > 0.5 ? hex(p[2], p[3], t) : hex(p[0], p[1], t);
 }
+/** Numbers on dug-down ground: light, getting warmer and brighter as they rise. */
+export function digNumColor(lvl: Lvl, k: number) {
+  const p = PALETTE[lvl].num; return hex(p[2], p[3], (k - 1) / 7);
+}
 
 /* ---------- making a scene ---------- */
 export function makeScene(lvl: Lvl, W: number, H: number, board: { bx: number; by: number; bw: number; bh: number; cell: number; top: number }, seed = Math.floor(Math.random() * 1e9)): Scene {
@@ -102,7 +107,9 @@ export function makeScene(lvl: Lvl, W: number, H: number, board: { bx: number; b
 /* ---------- the still picture: border scenery and the board's ground ---------- */
 export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
   const r = rng(s.seed + 7), { W, H, top } = s, B = Math.min(s.bx, s.by - top);
-  ctx.save(); clipBorder(ctx, s);
+  // the board area keeps calm ground (no town or roads under the squares), so pieces of it read cleanly
+  const inBoard = (x: number, y: number, m = 0) => s.bw > 0 && x > s.bx - m && x < s.bx + s.bw + m && y > s.by - m && y < s.by + s.bh + m;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, top, W, H - top); ctx.clip();
   if (s.lvl === 'iraq') {
     ctx.fillStyle = mix('#f6c97c', '#3c3452', n); ctx.fillRect(0, top, W, H - top);
     const bands = ['#f9d898', '#efb965', '#e6a752'];
@@ -134,6 +141,7 @@ export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
       if (n > 0.5) for (let i = 0; i < 6; i++) { const p = pick(r, pts); const [x, y] = side === 'top' ? [p[0], p[1] - 18] : side === 'left' ? [p[0] - 18, p[1]] : [p[0] + 18, p[1]]; const gl = ctx.createRadialGradient(x, y, 0, x, y, 9); gl.addColorStop(0, 'rgba(255,214,120,.8)'); gl.addColorStop(1, 'rgba(255,214,120,0)'); ctx.fillStyle = gl; ctx.fillRect(x - 9, y - 9, 18, 18); }
     }
     for (const k of s.rocks) {
+      if (inBoard(k.x, k.y, k.r * 1.6)) continue;
       ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = mix('#8ee8e0', '#1d4060', n); smooth(ctx, k.pts.map(([x, y]) => [k.x + (x - k.x) * 1.5, k.y + (y - k.y) * 1.5] as Pt)); ctx.fill(); ctx.restore();
       ctx.save(); shadow(ctx, 6, 2, 3); ctx.fillStyle = mix('#b98559', '#2e2840', n); smooth(ctx, k.pts); ctx.fill(); ctx.restore();
       ctx.fillStyle = mix('#d9a26c', '#3e3450', n); smooth(ctx, k.pts.map(([x, y]) => [k.x + (x - k.x) * 0.6, k.y - k.r * 0.15 + (y - k.y) * 0.6] as Pt)); ctx.fill();
@@ -142,14 +150,16 @@ export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
     ctx.fillStyle = mix('#d8b47a', '#2c2838', n); ctx.fillRect(0, top, W, H - top);
     const u = Math.max(14, Math.min(30, B * 0.5));
     for (let y = top - u * 2; y < H + u * 2; y += u * 2) for (let x = -u * 2; x < W + u * 2; x += u * 2) { // fields and olive trees
-      if (s.cityZone(x + u, y + u)) continue;
+      if (s.cityZone(x + u, y + u) && !inBoard(x + u, y + u, u)) continue;
       ctx.fillStyle = mix(pick(r, ['#a6c158', '#c8b04c', '#8fb04a', '#d39a4e', '#9cbd62']), '#28342c', n); ctx.fillRect(x + 1.5, y + 1.5, u * 2 - 3, u * 2 - 3);
+      const calm = inBoard(x + u, y + u, u * 1.2); // under the squares: plain fields, no furrows or trees, so numbers stay clear
       ctx.strokeStyle = n > 0.5 ? 'rgba(0,0,0,.25)' : 'rgba(90,60,20,.22)'; ctx.lineWidth = 1; const v = r() < 0.5;
+      if (calm) { r(); r(); continue; }
       for (let k = 4; k < u * 2 - 2; k += 4) { ctx.beginPath(); if (v) { ctx.moveTo(x + k, y + 3); ctx.lineTo(x + k, y + u * 2 - 3); } else { ctx.moveTo(x + 3, y + k); ctx.lineTo(x + u * 2 - 3, y + k); } ctx.stroke(); }
       if (r() < 0.5) for (let k = 0; k < 3; k++) { const tx = x + u * (0.5 + r()), ty = y + u * (0.5 + r()); ctx.save(); shadow(ctx, 3, 1.5, 2); ctx.fillStyle = mix('#5f8a4a', '#203228', n); ctx.beginPath(); ctx.arc(tx, ty, u * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.restore(); ctx.fillStyle = mix('#8db46c', '#2e4636', n); ctx.beginPath(); ctx.arc(tx - u * 0.07, ty - u * 0.07, u * 0.13, 0, Math.PI * 2); ctx.fill(); }
     }
     for (let y = top - u; y < H + u; y += u * 1.5) for (let x = -u; x < W + u; x += u * 1.5) { // the town: flat roofs, some broken, rubble
-      if (!s.cityZone(x + u * 0.75, y + u * 0.75)) continue;
+      if (!s.cityZone(x + u * 0.75, y + u * 0.75) || inBoard(x + u * 0.75, y + u * 0.75, u * 1.6)) continue;
       ctx.fillStyle = mix('#a39b8c', '#24222c', n); ctx.fillRect(x, y, u * 1.5, u * 1.5);
       if (r() < 0.75) {
         const w = u * (0.9 + r() * 0.45), h = u * (0.9 + r() * 0.45), ox = x + (u * 1.5 - w) / 2, oy = y + (u * 1.5 - h) / 2;
@@ -161,28 +171,48 @@ export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
     }
   }
   ctx.restore();
-  if (s.bw <= 0) return; // the menu shows the scene alone
+}
 
-  // the board: one sheet of light ground with a soft shadow
-  const P = PALETTE[s.lvl];
-  ctx.save(); shadow(ctx, 14, 0, 6, 'rgba(20,20,40,.35)'); ctx.fillStyle = mix(P.ground[0], P.ground[1], n); ctx.fillRect(s.bx - 3, s.by - 3, s.bw + 6, s.bh + 6); ctx.restore();
-  const C = s.cell, cols = Math.round(s.bw / C), rows = Math.round(s.bh / C), r2 = rng(s.seed + 99);
-  for (let i = 0; i < cols * rows; i++) { // a few small details, away from the middle where the number goes
-    if (r2() > 0.28) continue;
-    const cx = s.bx + (i % cols) * C + C / 2, cy = s.by + Math.floor(i / cols) * C + C / 2;
-    const a = r2() * Math.PI * 2, x = cx + Math.cos(a) * C * 0.33, y = cy + Math.sin(a) * C * 0.33;
-    ctx.save(); ctx.globalAlpha = n > 0.5 ? 0.35 : 0.55;
-    if (s.lvl === 'hormuz') {
-      if (r2() < 0.5) { ctx.fillStyle = mix('#f6b9a6', '#6a5a7a', n); ctx.beginPath(); ctx.arc(x, y, C * 0.07, Math.PI, 0); ctx.fill(); }
-      else { ctx.strokeStyle = mix('#8fd3ca', '#3a5a70', n); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - C * 0.08, y); ctx.quadraticCurveTo(x, y - C * 0.05, x + C * 0.08, y); ctx.stroke(); }
-    } else if (s.lvl === 'syria' && r2() < 0.5) { ctx.strokeStyle = mix('#8fa850', '#4a5a40', n); ctx.lineWidth = 1; for (const d of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + d * C * 0.05, y - C * 0.1); ctx.stroke(); } }
-    else { ctx.fillStyle = mix(s.lvl === 'iraq' ? '#e2b47a' : '#c9b48e', '#5a5470', n); ctx.beginPath(); ctx.ellipse(x, y, C * 0.05, C * 0.035, r2() * 3, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
+/* ---------- the squares: pieces of the ground ----------
+   Built once per game (and per day/night) from the ground picture: `raised` has every square as a raised piece of ground
+   with a gap around it; `dug` has every square as a dug-down patch. Each frame copies one or the other, square by square. */
+export function makeBoardArt(ground: HTMLCanvasElement, s: Scene, n: number, dpr: number, cols: number, rows: number) {
+  const C = s.cell, W = s.W, H = s.H, gap = 2.5, d = Math.max(2, Math.round(C * 0.09)), rad = Math.max(2, C * 0.1);
+  const mk = () => { const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); const x = c.getContext('2d')!; x.scale(dpr, dpr); return [c, x] as const; };
+  const piece = (x: CanvasRenderingContext2D, sx: number, sy: number, w: number, h: number, dx = sx, dy = sy) =>
+    x.drawImage(ground, sx * dpr, sy * dpr, w * dpr, h * dpr, dx, dy, w, h);
+  const night = n > 0.5;
+  const { bx, by, bw, bh } = s;
+
+  // raised: the ground in the gaps sits in shade; each piece has a darker earthen side and a lit top face
+  const [raised, R] = mk();
+  piece(R, bx - 4, by - 4, bw + 8, bh + 8);
+  R.fillStyle = night ? 'rgba(0,0,10,.42)' : 'rgba(60,35,10,.30)'; R.fillRect(bx, by, bw, bh);
+  for (let i = 0; i < cols * rows; i++) {
+    const x = bx + (i % cols) * C + 1, y = by + Math.floor(i / cols) * C + 1, w = C - gap, h = C - gap - d;
+    R.save(); shadow(R, Math.max(2, C * 0.12), 0.5, Math.max(1.5, C * 0.07), night ? 'rgba(0,0,0,.55)' : 'rgba(50,30,10,.38)');
+    R.fillStyle = night ? '#141020' : '#5a3a18'; R.beginPath(); R.roundRect(x, y + d, w, h, rad); R.fill(); R.restore();
+    // the side: the same ground, cut and darkened
+    R.save(); R.beginPath(); R.roundRect(x, y + d, w, h, rad); R.clip(); piece(R, x, y + d, w, h); R.fillStyle = night ? 'rgba(0,0,0,.5)' : 'rgba(70,40,10,.45)'; R.fillRect(x, y + d, w, h); R.restore();
+    // the top: the piece of ground itself, a touch brighter
+    R.save(); R.beginPath(); R.roundRect(x, y, w, h, rad); R.clip(); piece(R, x, y, w, h);
+    const g = R.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, night ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.30)'); g.addColorStop(0.55, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(0,0,0,.05)');
+    R.fillStyle = g; R.fillRect(x, y, w, h); R.restore();
+    R.strokeStyle = night ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.55)'; R.lineWidth = 1; R.beginPath(); R.moveTo(x + rad, y + 0.6); R.lineTo(x + w - rad, y + 0.6); R.stroke(); // lit top edge
+    R.strokeStyle = night ? 'rgba(0,0,0,.35)' : 'rgba(80,50,20,.22)'; R.beginPath(); R.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, rad); R.stroke();
   }
-  ctx.strokeStyle = n > 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(80,60,30,.08)'; ctx.lineWidth = 1; ctx.beginPath(); // faint grid
-  for (let c = 1; c < cols; c++) { ctx.moveTo(s.bx + c * C + 0.5, s.by); ctx.lineTo(s.bx + c * C + 0.5, s.by + s.bh); }
-  for (let rr = 1; rr < rows; rr++) { ctx.moveTo(s.bx, s.by + rr * C + 0.5); ctx.lineTo(s.bx + s.bw, s.by + rr * C + 0.5); }
-  ctx.stroke();
+
+  // dug: the same ground, sunk and shaded, with soft walls on the top and left and a lit lip at the bottom and right
+  const [dug, D] = mk();
+  piece(D, bx - 4, by - 4, bw + 8, bh + 8);
+  D.fillStyle = night ? 'rgba(0,0,12,.5)' : 'rgba(70,40,12,.42)'; D.fillRect(bx, by, bw, bh);
+  for (let i = 0; i < cols * rows; i++) {
+    const x = bx + (i % cols) * C, y = by + Math.floor(i / cols) * C, k = Math.max(2, C * 0.16);
+    let g = D.createLinearGradient(0, y, 0, y + k); g.addColorStop(0, night ? 'rgba(0,0,0,.5)' : 'rgba(50,25,5,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); D.fillStyle = g; D.fillRect(x, y, C, k);
+    g = D.createLinearGradient(x, 0, x + k, 0); g.addColorStop(0, night ? 'rgba(0,0,0,.4)' : 'rgba(50,25,5,.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); D.fillStyle = g; D.fillRect(x, y, k, C);
+    D.fillStyle = night ? 'rgba(255,255,255,.07)' : 'rgba(255,240,210,.22)'; D.fillRect(x, y + C - 1.2, C, 1.2); D.fillRect(x + C - 1.2, y, 1.2, C);
+  }
+  return { raised, dug, d, gap };
 }
 
 /* ---------- thick paper tile, drawn once per size and colour ---------- */

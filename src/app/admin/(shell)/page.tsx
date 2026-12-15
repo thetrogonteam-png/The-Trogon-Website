@@ -29,7 +29,7 @@ export default async function AdminHome() {
     </div>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 18 }}>
       <div className="panel"><h2>Views per day <Link href="/admin/stats">All stats</Link></h2><AreaChart data={series.map(s => ({ day: s.day, v: s.views }))} label="Page views per day" unit="views" /></div>
-      <div className="panel"><h2>Accounts <Link href="/admin/subscribers">All</Link></h2><AreaChart data={subsSeries.map(s => ({ day: s.day, v: s.total }))} label="Total accounts" unit="accounts" /></div>
+      <div className="panel"><h2>Accounts <Link href="/admin/subscribers">All</Link></h2><AreaChart data={subsSeries.map(s => ({ day: s.day, v: s.total, v2: s.everyone }))} label="Total accounts" unit="accounts" first="Accounts" second="Accounts + email-only" /></div>
     </div>
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.4fr) minmax(0,1fr)', gap: 18 }}>
       <div className="panel"><h2>Top articles <Link href="/admin/stats">More</Link></h2>
