@@ -32,7 +32,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const img = (v: unknown) => (typeof v === 'string' && (isOwnMedia(v) || /^https:\/\//.test(v)) ? v : null);
 
   const row = await one<{ updated_at: string; slug: string }>(`UPDATE posts SET title=$2, subtitle=$3, section=$4, slug=$5, content_json=$6, content_html=$7,
-    cover_image=$8, cover_caption=$9, seo_title=$10, seo_description=$11, social_image=$12, send_email=$13, send_push=$14, paid_only=$15, display_date=$16, extra_sections=$17, cover_credit=$18, issue_number=$19, updated_at=now()
+    cover_image=$8, cover_caption=$9, seo_title=$10, seo_description=$11, social_image=$12,
+    -- once an article has gone live, saving edits never changes whether it gets emailed (so an edit can't switch emailing on)
+    send_email=CASE WHEN posted_at IS NOT NULL THEN send_email ELSE $13 END, send_push=CASE WHEN posted_at IS NOT NULL THEN send_push ELSE $14 END, paid_only=$15, display_date=$16, extra_sections=$17, cover_credit=$18, issue_number=$19, updated_at=now()
     WHERE id=$1 RETURNING updated_at, slug`,
     [id, title, String(b.subtitle ?? '').trim().slice(0, 500), section, slug, b.content_json ?? null, html,
       img(b.cover_image), str(b.cover_caption), str(b.seo_title, 200), str(b.seo_description, 300), img(b.social_image), !!b.send_email, !!b.send_push, !!b.paid_only, parseDisplayDate(b.display_date),

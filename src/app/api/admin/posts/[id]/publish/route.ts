@@ -10,7 +10,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!(await adminOrNull())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const id = Number((await params).id);
   const b = await req.json();
-  const p = await one<{ title: string; status: string; content_html: string; social_image: string | null; cover_image: string | null; issue_number: number | null }>(`SELECT title, status, content_html, social_image, cover_image, issue_number FROM posts WHERE id=$1`, [id]);
+  const p = await one<{ title: string; status: string; content_html: string; social_image: string | null; cover_image: string | null; issue_number: number | null; posted_at: string | null }>(`SELECT title, status, content_html, social_image, cover_image, issue_number, posted_at FROM posts WHERE id=$1`, [id]);
   if (!p) return NextResponse.json({ error: 'Post not found' }, { status: 404 });
   if (!p.title.trim()) return NextResponse.json({ error: 'Add a headline before publishing.' }, { status: 400 });
   if (!/<img\s/.test(p.content_html)) return NextResponse.json({ error: 'Add the lead picture (the first picture in the article) before publishing.' }, { status: 400 });
@@ -21,7 +21,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const chosen = b.mode === 'schedule' ? null : parseDisplayDate(b.display_date);
   await q(`UPDATE posts SET display_date=$2 WHERE id=$1`, [id, chosen && chosen < todayEastern() ? chosen : null]);
   const dd = (await one<{ d: string | null }>(`SELECT to_char(display_date,'YYYY-MM-DD') AS d FROM posts WHERE id=$1`, [id]))?.d ?? null;
-  const quiet = isBackdated(dd); // backdated articles never email or push
+  const quiet = isBackdated(dd) || !!p.posted_at; // backdated articles, and anything that has already gone live once, never email or push
   await q(`UPDATE posts SET send_email=$2, send_push=$3 WHERE id=$1`, [id, !!b.send_email && !quiet, !!b.send_push && !quiet]);
   let row;
   if (b.mode === 'schedule') {
