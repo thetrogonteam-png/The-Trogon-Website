@@ -3,6 +3,8 @@ const nextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ['sharp', 'pg', 'web-push', 'mammoth', 'jszip'],
   experimental: { serverActions: { bodySizeLimit: '25mb' } },
+  // fonts and wordmark for the WhatsApp image
+  outputFileTracingIncludes: { '/admin/posts/[id]/whatsapp-image': ['./assets/og/**'] },
   async redirects() {
     return [
       // www.thetrogon.com → thetrogon.com

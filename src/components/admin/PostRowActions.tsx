@@ -12,6 +12,7 @@ export function PostRowActions({ id, slug, status, pinned }: { id: number; slug:
   }, []);
   return (
     <div className="acts">
+      {status === 'published' && <a className="abtn" href={`/admin/posts/${id}/whatsapp-image`} download title="A square picture of the article's opening, ready to post on WhatsApp">WhatsApp image</a>}
       {status === 'published' && <button className="abtn" disabled={pending} onClick={() => start(() => togglePin(id))} title="Make this the home page lead story">{pinned ? 'Unpin lead' : 'Pin to lead'}</button>}
       <Link className="abtn" href={`/admin/posts/${id}`}>Edit</Link>
       <details ref={menu} style={{ position: 'relative' }}>
