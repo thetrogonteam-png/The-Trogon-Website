@@ -108,8 +108,7 @@ export function makeScene(lvl: Lvl, W: number, H: number, board: { bx: number; b
 /* ---------- the still picture: border scenery and the board's ground ---------- */
 export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
   const r = rng(s.seed + 7), { W, H, top } = s, B = Math.min(s.bx, s.by - top);
-  // the board area keeps calm ground (no town or roads under the squares), so pieces of it read cleanly
-  const inBoard = (x: number, y: number, m = 0) => s.bw > 0 && x > s.bx - m && x < s.bx + s.bw + m && y > s.by - m && y < s.by + s.bh + m;
+  // the landscape is drawn as if there were no board at all; the squares are then cut out of it
   ctx.save(); ctx.beginPath(); ctx.rect(0, top, W, H - top); ctx.clip();
   if (s.lvl === 'iraq') {
     ctx.fillStyle = mix('#f6c97c', '#3c3452', n); ctx.fillRect(0, top, W, H - top);
@@ -143,7 +142,6 @@ export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
       if (n > 0.5) for (let i = 0; i < 6; i++) { const p = pick(r, pts); const [x, y] = side === 'top' ? [p[0], p[1] - 18] : side === 'left' ? [p[0] - 18, p[1]] : [p[0] + 18, p[1]]; const gl = ctx.createRadialGradient(x, y, 0, x, y, 9); gl.addColorStop(0, 'rgba(255,214,120,.8)'); gl.addColorStop(1, 'rgba(255,214,120,0)'); ctx.fillStyle = gl; ctx.fillRect(x - 9, y - 9, 18, 18); }
     }
     for (const k of s.rocks) {
-      if (inBoard(k.x, k.y, k.r * 1.6)) continue;
       ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = mix('#8ee8e0', '#1d4060', n); smooth(ctx, k.pts.map(([x, y]) => [k.x + (x - k.x) * 1.5, k.y + (y - k.y) * 1.5] as Pt)); ctx.fill(); ctx.restore();
       ctx.save(); shadow(ctx, 6, 2, 3); ctx.fillStyle = mix('#b98559', '#2e2840', n); smooth(ctx, k.pts); ctx.fill(); ctx.restore();
       ctx.fillStyle = mix('#d9a26c', '#3e3450', n); smooth(ctx, k.pts.map(([x, y]) => [k.x + (x - k.x) * 0.6, k.y - k.r * 0.15 + (y - k.y) * 0.6] as Pt)); ctx.fill();
@@ -154,15 +152,17 @@ export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
     const u = s.cell > 0 ? s.cell : 30;
     const ox = s.bx - Math.ceil(s.bx / (u * 2)) * u * 2, oy = s.by - Math.ceil((s.by - top) / (u * 2)) * u * 2;
     for (let y = oy; y < H + u * 2; y += u * 2) for (let x = ox; x < W + u * 2; x += u * 2) { // fields and olive trees
-      if (s.cityZone(x + u, y + u) && !inBoard(x + u, y + u, u)) continue;
+      if (s.cityZone(x + u, y + u)) continue;
       ctx.fillStyle = mix(pick(r, ['#a6c158', '#c8b04c', '#8fb04a', '#d39a4e', '#9cbd62']), '#28342c', n); ctx.fillRect(x + 0.75, y + 0.75, u * 2 - 1.5, u * 2 - 1.5);
       ctx.strokeStyle = n > 0.5 ? 'rgba(0,0,0,.25)' : 'rgba(90,60,20,.22)'; ctx.lineWidth = 1; const v = r() < 0.5, step = u / 5;
       for (let k = step / 2; k < u * 2; k += step) { ctx.beginPath(); if (v) { ctx.moveTo(x + k, y + 2); ctx.lineTo(x + k, y + u * 2 - 2); } else { ctx.moveTo(x + 2, y + k); ctx.lineTo(x + u * 2 - 2, y + k); } ctx.stroke(); }
       if (r() < 0.5) for (let k = 0; k < 3; k++) { const tx = x + u * (r() < 0.5 ? 0.5 : 1.5), ty = y + u * (r() < 0.5 ? 0.5 : 1.5);
-        if (inBoard(tx, ty, u * 0.4)) continue; /* trees only off the board, each on a square's centre */ ctx.save(); shadow(ctx, 3, 1.5, 2); ctx.fillStyle = mix('#5f8a4a', '#203228', n); ctx.beginPath(); ctx.arc(tx, ty, u * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.restore(); ctx.fillStyle = mix('#8db46c', '#2e4636', n); ctx.beginPath(); ctx.arc(tx - u * 0.07, ty - u * 0.07, u * 0.13, 0, Math.PI * 2); ctx.fill(); }
+        /* each tree stands on a square's centre */ ctx.save(); shadow(ctx, 3, 1.5, 2); ctx.fillStyle = mix('#5f8a4a', '#203228', n); ctx.beginPath(); ctx.arc(tx, ty, u * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.restore(); ctx.fillStyle = mix('#8db46c', '#2e4636', n); ctx.beginPath(); ctx.arc(tx - u * 0.07, ty - u * 0.07, u * 0.13, 0, Math.PI * 2); ctx.fill(); }
     }
     for (let y = oy; y < H + u; y += u) for (let x = ox; x < W + u; x += u) { // the town: one building per square, flat roofs, some broken, rubble
-      if (!s.cityZone(x + u / 2, y + u / 2) || inBoard(x + u / 2, y + u / 2, u * 0.6)) continue;
+      // town or field is decided per 2×2 block, exactly as the fields decide it, so the two always meet with no gap
+      const cx = ox + Math.floor((x - ox) / (u * 2)) * u * 2 + u, cy = oy + Math.floor((y - oy) / (u * 2)) * u * 2 + u;
+      if (!s.cityZone(cx, cy)) continue;
       ctx.fillStyle = mix('#a39b8c', '#24222c', n); ctx.fillRect(x, y, u, u);
       if (r() < 0.75) {
         const w = u * (0.62 + r() * 0.26), h = u * (0.62 + r() * 0.26), ox = x + (u - w) / 2, oy = y + (u - h) / 2;
