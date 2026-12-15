@@ -1,6 +1,6 @@
 /* Minesweeper look: one landscape fills the whole game, and the squares are pieces of that ground.
    Unopened squares are raised pieces of the ground with a gap around each; cleared squares are dug-down patches.
-   Iraq: desert dunes and a highway with trucks · Hormuz: turquoise sea, rocky coast, waves and ships ·
+   Iraq: desert dunes and a highway with trucks · Hormuz: open sea in layers of cut paper, wave crests and paper boats ·
    Syria: a ruined town and farmland, drifting dust and smoke.
    The squares are thick paper tiles, bright for each place; cleared squares are plain light ground with a few small details.
    Anything that moves stays in the border, never behind the numbers. */
@@ -76,21 +76,11 @@ export function makeScene(lvl: Lvl, W: number, H: number, board: { bx: number; b
     s.trucks.push({ road: 0, x: r() * W, speed: 0.35 + r() * 0.25, kind: Math.floor(r() * 3) });
     for (let i = 0; i < 6; i++) s.dust.push({ x: r() * W, y: top + r() * (H - top), r: 18 + r() * 34, v: 0.12 + r() * 0.2 });
   } else if (lvl === 'hormuz') {
-    s.variant = pick(r, ['left', 'right', 'top', 'open']);
-    if (s.variant !== 'open') {
-      const side = s.variant as 'left' | 'right' | 'top', pts: Pt[] = [], depth = B * (0.45 + r() * 0.25);
-      if (side === 'top') for (let x = -20; x <= W + 20; x += 14 + r() * 20) pts.push([x, top + depth * (0.6 + r() * 0.6)]);
-      else for (let y = top - 20; y <= H + 20; y += 14 + r() * 20) pts.push([side === 'left' ? depth * (0.6 + r() * 0.6) : W - depth * (0.6 + r() * 0.6), y]);
-      s.shore.push({ side, pts });
-    }
-    for (let i = 0; i < 6; i++) { // rocky islets in the border
-      const onSide = r() < 0.5, x = onSide ? (r() < 0.5 ? bx / 2 : W - bx / 2) : bx + r() * bw, y = onSide ? by + r() * bh : (r() < 0.5 ? top + (by - top) / 2 : by + bh + (H - by - bh) / 2);
-      const rad = Math.max(5, B * (0.16 + r() * 0.16)); s.rocks.push({ x, y, r: rad, pts: blob(r, x, y, rad, 9, 0.5) });
-    }
+    s.variant = 'open'; // open sea only: no coast, no islands
     // one ship at a time, sailing along a row of squares and across the board
-    const sc = rows ? Math.max(0.35, Math.min(1.1, cell / 26)) : Math.max(0.35, Math.min(1, B / 80));
+    const sc = rows ? Math.max(0.5, Math.min(2.2, cell / 19)) : Math.max(0.5, Math.min(1.6, B / 50)); // big enough to see: about a square tall
     const k = rows > 2 ? 1 + Math.floor(r() * (rows - 2)) : 0;
-    s.ships.push({ x: r() * W, y: rows ? rowY(k) : (top + H) / 2, speed: 0.18 + r() * 0.14, kind: r() < 0.35 ? 1 : 0, dir: r() < 0.5 ? 1 : -1, s: sc });
+    s.ships.push({ x: r() * W, y: rows ? rowY(k) : (top + H) / 2, speed: 0.18 + r() * 0.14, kind: Math.floor(r() * 3), dir: r() < 0.5 ? 1 : -1, s: sc });
   } else {
     s.variant = pick(r, ['city', 'farm', 'split', 'split']);
     if (s.variant === 'city') s.cityZone = () => true;
@@ -128,23 +118,21 @@ export function drawGround(ctx: CanvasRenderingContext2D, s: Scene, n: number) {
       ctx.fillStyle = mix('#ffc928', '#b8962c', n); for (let x = -10; x < W + 20; x += 26) ctx.fillRect(x, rd.y - 1, 13, 2);
     }
   } else if (s.lvl === 'hormuz') {
-    const g = ctx.createLinearGradient(0, top, 0, H); g.addColorStop(0, mix('#23b5c8', '#0e1d3a', n)); g.addColorStop(1, mix('#1590b0', '#091430', n));
-    ctx.fillStyle = g; ctx.fillRect(0, top, W, H - top);
-    for (const sh of s.shore) {
-      const { side, pts } = sh, poly: Pt[] = side === 'top' ? [[-20, top - 20], ...pts, [W + 20, top - 20]] : side === 'left' ? [[-20, top - 20], ...pts, [-20, H + 20]] : [[W + 20, top - 20], ...pts, [W + 20, H + 20]];
-      const off = (k: number): Pt[] => poly.map(([x, y], i) => (i === 0 || i === poly.length - 1 ? [x, y] : side === 'top' ? [x, y + k] : side === 'left' ? [x + k, y] : [x - k, y]) as Pt);
-      const fillPoly = (p: Pt[]) => { ctx.beginPath(); p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill(); };
-      ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = mix('#8ee8e0', '#1d4060', n); fillPoly(off(10)); ctx.restore(); // shallows
-      ctx.save(); shadow(ctx, 9, 2, 4); ctx.fillStyle = mix('#f1d39a', '#3a3450', n); fillPoly(poly); ctx.restore(); // beach
-      ctx.fillStyle = mix('#c98e5a', '#3a2e44', n); fillPoly(off(-7)); // rock
-      ctx.fillStyle = mix('#c0533a', '#4a2836', n);
-      for (let i = 0; i < 6; i++) { const p = pick(r, pts); const [x, y] = side === 'top' ? [p[0], p[1] - 14] : side === 'left' ? [p[0] - 14, p[1]] : [p[0] + 14, p[1]]; ctx.beginPath(); ctx.ellipse(x, y, 5 + r() * 8, 3 + r() * 4, r(), 0, Math.PI * 2); ctx.fill(); }
-      if (n > 0.5) for (let i = 0; i < 6; i++) { const p = pick(r, pts); const [x, y] = side === 'top' ? [p[0], p[1] - 18] : side === 'left' ? [p[0] - 18, p[1]] : [p[0] + 18, p[1]]; const gl = ctx.createRadialGradient(x, y, 0, x, y, 9); gl.addColorStop(0, 'rgba(255,214,120,.8)'); gl.addColorStop(1, 'rgba(255,214,120,0)'); ctx.fillStyle = gl; ctx.fillRect(x - 9, y - 9, 18, 18); }
-    }
-    for (const k of s.rocks) {
-      ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = mix('#8ee8e0', '#1d4060', n); smooth(ctx, k.pts.map(([x, y]) => [k.x + (x - k.x) * 1.5, k.y + (y - k.y) * 1.5] as Pt)); ctx.fill(); ctx.restore();
-      ctx.save(); shadow(ctx, 6, 2, 3); ctx.fillStyle = mix('#b98559', '#2e2840', n); smooth(ctx, k.pts); ctx.fill(); ctx.restore();
-      ctx.fillStyle = mix('#d9a26c', '#3e3450', n); smooth(ctx, k.pts.map(([x, y]) => [k.x + (x - k.x) * 0.6, k.y - k.r * 0.15 + (y - k.y) * 0.6] as Pt)); ctx.fill();
+    // open sea as layers of cut paper: bands of blue, each with a scalloped wave edge and a soft paper shadow, lined up with the square rows
+    ctx.fillStyle = mix('#2bb3c0', '#10203c', n); ctx.fillRect(0, top, W, H - top);
+    const band = s.cell > 0 ? s.cell * 2 : 60, y0 = s.cell > 0 && s.bw > 0 ? s.by - Math.ceil((s.by - top) / band) * band : top;
+    const shades = [['#2bb3c0', '#10203c'], ['#24a3b8', '#0d1a34'], ['#31bcc6', '#13243f'], ['#1f97b0', '#0b1730']];
+    let k = 0;
+    for (let y = y0; y < H + band; y += band, k++) {
+      const sc = shades[k % shades.length], amp = band * 0.12, wl = band * 0.9, ph = r() * wl;
+      ctx.save(); shadow(ctx, 6, 0, -2, n > 0.5 ? 'rgba(0,0,10,.45)' : 'rgba(10,60,90,.28)');
+      ctx.fillStyle = mix(sc[0], sc[1], n); ctx.beginPath(); ctx.moveTo(-10, H + 10);
+      for (let x = -10 - ph; x < W + wl; x += wl) { ctx.lineTo(x, y); ctx.quadraticCurveTo(x + wl / 4, y - amp, x + wl / 2, y); ctx.quadraticCurveTo(x + wl * 3 / 4, y + amp * 0.35, x + wl, y); }
+      ctx.lineTo(W + 10, H + 10); ctx.closePath(); ctx.fill(); ctx.restore();
+      // a thin lighter paper lip along each wave edge
+      ctx.strokeStyle = n > 0.5 ? 'rgba(140,180,230,.16)' : 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2; ctx.beginPath();
+      for (let x = -10 - ph; x < W + wl; x += wl) { ctx.moveTo(x, y + 1); ctx.quadraticCurveTo(x + wl / 4, y - amp + 1, x + wl / 2, y + 1); }
+      ctx.stroke();
     }
   } else {
     ctx.fillStyle = mix('#d8b47a', '#2c2838', n); ctx.fillRect(0, top, W, H - top);
@@ -242,13 +230,41 @@ function truck(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number,
   if (n > 0.5) { const g = ctx.createRadialGradient(34, 0, 0, 34, 0, 30); g.addColorStop(0, 'rgba(255,240,180,.5)'); g.addColorStop(1, 'rgba(255,240,180,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(20, -4); ctx.lineTo(62, -15); ctx.lineTo(62, 15); ctx.lineTo(20, 4); ctx.fill(); ctx.fillStyle = '#ff5040'; ctx.fillRect(-27, -5, 2, 3); ctx.fillRect(-27, 2, 2, 3); }
   ctx.restore();
 }
+/** Boats as paper cut-outs: every part is its own flat piece of coloured paper with a soft shadow under it. */
 function ship(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, kind: number, n: number, sc: number) {
   ctx.save(); ctx.translate(x, y); ctx.scale(dir * sc, sc);
-  ctx.fillStyle = n > 0.5 ? 'rgba(150,180,230,.2)' : 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.moveTo(-30, -4); ctx.lineTo(-74, -12); ctx.lineTo(-74, 12); ctx.lineTo(-30, 4); ctx.fill();
-  shadow(ctx, 4, 1.5, 3);
-  if (kind === 1) { ctx.fillStyle = mix('#b07a44', '#3a2a30', n); ctx.beginPath(); ctx.moveTo(-16, -5); ctx.lineTo(16, -6); ctx.lineTo(21, 0); ctx.lineTo(16, 6); ctx.lineTo(-16, 5); ctx.closePath(); ctx.fill(); noShadow(ctx); ctx.fillStyle = mix('#fffaf0', '#8a88a0', n); ctx.beginPath(); ctx.moveTo(-6, -2); ctx.lineTo(10, -13); ctx.lineTo(4, 2); ctx.closePath(); ctx.fill(); }
-  else { ctx.fillStyle = mix('#d23a2c', '#4a1e2a', n); ctx.beginPath(); ctx.moveTo(-34, -8); ctx.lineTo(28, -8); ctx.lineTo(37, 0); ctx.lineTo(28, 8); ctx.lineTo(-34, 8); ctx.closePath(); ctx.fill(); noShadow(ctx); ctx.fillStyle = mix('#3e4250', '#1d1f28', n); ctx.fillRect(-20, -4, 42, 8); ctx.fillStyle = mix('#ffffff', '#b9b6c8', n); ctx.fillRect(-32, -6, 10, 12); }
-  if (n > 0.5) { ctx.fillStyle = '#ffd77a'; ctx.fillRect(-30, -2, 2, 2); ctx.fillRect(-26, -2, 2, 2); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(30, -6, 2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#4aff8a'; ctx.beginPath(); ctx.arc(30, 6, 2, 0, Math.PI * 2); ctx.fill(); }
+  const paper = (fill: string, draw: () => void, lift = 1) => { ctx.save(); shadow(ctx, 3 * lift, 0.8 * lift, 1.6 * lift, n > 0.5 ? 'rgba(0,0,10,.5)' : 'rgba(10,50,70,.32)'); ctx.fillStyle = fill; ctx.beginPath(); draw(); ctx.fill(); ctx.restore(); };
+  const c = (day: string, night: string) => mix(day, night, n);
+  // wake: two white paper streaks fanning out behind
+  ctx.save(); ctx.globalAlpha = n > 0.5 ? 0.3 : 0.6;
+  paper(c('#ffffff', '#9fb4d8'), () => { ctx.moveTo(-28, -4); ctx.lineTo(-52, -10); ctx.lineTo(-51, -8); ctx.lineTo(-28, -2); ctx.closePath(); }, 0.5);
+  paper(c('#ffffff', '#9fb4d8'), () => { ctx.moveTo(-28, 4); ctx.lineTo(-52, 10); ctx.lineTo(-51, 8); ctx.lineTo(-28, 2); ctx.closePath(); }, 0.5);
+  ctx.restore();
+  if (kind === 1) {
+    // dhow: curved wooden hull and a big triangular sail
+    paper(c('#9a5b2e', '#3a2630'), () => { ctx.moveTo(-24, -5); ctx.quadraticCurveTo(0, -8, 24, -9); ctx.lineTo(18, 6); ctx.quadraticCurveTo(0, 8, -20, 6); ctx.closePath(); });
+    paper(c('#c0814a', '#4a3240'), () => { ctx.moveTo(-21, -3); ctx.quadraticCurveTo(0, -6, 21, -7); ctx.lineTo(19, -3); ctx.quadraticCurveTo(0, -2, -20, 0); ctx.closePath(); }, 0.5);
+    paper(c('#ffffff', '#b8b4cc'), () => { ctx.moveTo(-12, -1); ctx.lineTo(14, -24); ctx.lineTo(9, 1); ctx.closePath(); }, 1.4);
+    ctx.strokeStyle = c('rgba(0,0,0,.12)', 'rgba(0,0,0,.25)'); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-2, -1); ctx.lineTo(12, -18); ctx.stroke(); // the fold in the sail
+  } else if (kind === 2) {
+    // tanker: long dark hull, red underside, a pipe deck and the bridge at the back
+    paper(c('#c23a2e', '#4a1e2a'), () => { ctx.moveTo(-36, 3); ctx.lineTo(34, 3); ctx.lineTo(38, 9); ctx.lineTo(-34, 9); ctx.closePath(); });
+    paper(c('#26344a', '#141a28'), () => { ctx.moveTo(-36, -8); ctx.lineTo(32, -8); ctx.lineTo(40, 0); ctx.lineTo(34, 5); ctx.lineTo(-36, 5); ctx.closePath(); });
+    paper(c('#7d8aa0', '#3a4256'), () => { ctx.rect(-18, -4, 44, 4); }, 0.5);
+    paper(c('#ffffff', '#c9c6d8'), () => { ctx.roundRect(-34, -16, 13, 12, 1.5); }, 1.2);
+    paper(c('#0e6462', '#0b3a40'), () => { ctx.rect(-32, -13, 9, 2.5); }, 0.3);
+    paper(c('#f0a43a', '#6a5030'), () => { ctx.rect(-29, -21, 4, 6); }, 0.8);
+  } else {
+    // container ship: red hull, white deck, stacked coloured boxes, white bridge
+    paper(c('#d23a2c', '#4a1e2a'), () => { ctx.moveTo(-36, -7); ctx.lineTo(30, -7); ctx.lineTo(39, 0); ctx.lineTo(30, 8); ctx.lineTo(-36, 8); ctx.closePath(); });
+    paper(c('#f4f4f2', '#a9a6ba'), () => { ctx.moveTo(-34, -5); ctx.lineTo(29, -5); ctx.lineTo(35, 0); ctx.lineTo(29, 6); ctx.lineTo(-34, 6); ctx.closePath(); }, 0.4);
+    const boxes = ['#0e6462', '#f0a43a', '#2f6fb3', '#e05a3a', '#7aa84a', '#f0a43a'];
+    for (let b = 0; b < 6; b++) paper(c(boxes[b], '#2a3550'), () => { ctx.rect(-18 + b * 8, -4.5 + (b % 2 ? 0 : -1), 7, 10 + (b % 2 ? 0 : 1)); }, 0.7);
+    paper(c('#ffffff', '#c9c6d8'), () => { ctx.roundRect(-33, -9, 11, 16, 1.5); }, 1.3);
+    paper(c('#0e6462', '#0b3a40'), () => { ctx.rect(-31, -6, 7, 2.5); }, 0.3);
+  }
+  if (n > 0.5 && kind === 1) { const g = ctx.createRadialGradient(0, -3, 0, 0, -3, 9); g.addColorStop(0, 'rgba(255,214,120,.9)'); g.addColorStop(1, 'rgba(255,214,120,0)'); ctx.fillStyle = g; ctx.fillRect(-9, -12, 18, 18); } // a lantern on the dhow
+  else if (n > 0.5) { ctx.fillStyle = '#ffd77a'; ctx.fillRect(-31, -6, 2, 2); ctx.fillRect(-27, -6, 2, 2); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(33, -6, 1.8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#4aff8a'; ctx.beginPath(); ctx.arc(33, 6, 1.8, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
 }
 /** What moves. Drawn twice a frame: 'border' (under nothing, moves things along) and, after the squares,
@@ -262,10 +278,14 @@ export function drawLive(ctx: CanvasRenderingContext2D, s: Scene, n: number, t: 
     for (const d of s.dust) { d.x += d.v * dt; if (d.x - d.r > s.W) d.x = -d.r; const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r); g.addColorStop(0, n > 0.5 ? 'rgba(120,110,150,.1)' : 'rgba(250,225,170,.32)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill(); }
     for (const tr of s.trucks) { const rd = s.roads[tr.road], d = rd.dir; tr.x += tr.speed * d * dt; if (tr.x > s.W + 60) tr.x -= s.W + 120; if (tr.x < -60) tr.x += s.W + 120; truck(ctx, tr.x, rd.y + d * rd.h * 0.22, d, tr.kind, n, sc); }
   } else if (s.lvl === 'hormuz') {
-    ctx.fillStyle = n > 0.5 ? 'rgba(140,170,230,.15)' : 'rgba(255,255,255,.35)';
     const r = rng(s.seed + 3);
     const gy = (y: number) => s.cell > 0 && s.bw > 0 ? s.by + Math.round((y - s.by) / s.cell) * s.cell : y; // wave lines run along the square grid
-    for (let i = 0; i < 50; i++) { const y = gy(s.top + r() * (s.H - s.top)), sp = 0.2 + r() * 0.3, w = 8 + r() * 18, x = ((r() * s.W + t * sp) % (s.W + 60)) - 30; ctx.beginPath(); ctx.ellipse(x, y + Math.sin(t * 0.03 + i) * 1.5, w, 1.4, 0, 0, Math.PI * 2); ctx.fill(); }
+    // small paper wave crests drifting along the grid lines
+    for (let i = 0; i < 16; i++) {
+      const y = gy(s.top + r() * (s.H - s.top)), sp = 0.12 + r() * 0.18, w = 7 + r() * 9, x = ((r() * s.W + t * sp) % (s.W + 60)) - 30, yy = y + Math.sin(t * 0.03 + i) * 1.2;
+      ctx.save(); shadow(ctx, 2, 0.5, 1, n > 0.5 ? 'rgba(0,0,10,.4)' : 'rgba(10,60,90,.25)'); ctx.fillStyle = n > 0.5 ? 'rgba(150,180,230,.35)' : 'rgba(255,255,255,.9)';
+      ctx.beginPath(); ctx.moveTo(x - w, yy); ctx.quadraticCurveTo(x - w / 2, yy - 4, x, yy - 1); ctx.quadraticCurveTo(x + w / 2, yy - 4, x + w, yy); ctx.quadraticCurveTo(x, yy - 1.5, x - w, yy); ctx.fill(); ctx.restore();
+    }
     for (const sh of s.ships) { sh.x += sh.speed * sh.dir * dt; if (sh.x > s.W + 80) sh.x = -80; if (sh.x < -80) sh.x = s.W + 80; ship(ctx, sh.x, sh.y + Math.sin(t * 0.04 + sh.y) * 1, sh.dir, sh.kind, n, sh.s); }
   } else {
     if (n > 0.3) for (const f of s.fires) { const k = 0.8 + 0.3 * Math.sin(t * 0.25 + f.phase), R = Math.max(10, B * 0.3) * k; const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, R); g.addColorStop(0, 'rgba(255,150,60,.75)'); g.addColorStop(1, 'rgba(255,120,40,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, R, 0, Math.PI * 2); ctx.fill(); }
