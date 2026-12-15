@@ -29,7 +29,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (isNaN(at.getTime()) || at.getTime() < Date.now() + 30_000) return NextResponse.json({ error: 'Pick a time in the future.' }, { status: 400 });
     row = await one(`UPDATE posts SET status='scheduled', scheduled_at=$2, updated_at=now() WHERE id=$1 RETURNING status, slug`, [id, at]);
   } else {
-    row = await one(`UPDATE posts SET status='published', posted_at=COALESCE(posted_at, now()), published_at=${EFFECTIVE_DATE.replace(/posted_at/g, 'COALESCE(posted_at, now())')}, scheduled_at=NULL, updated_at=now() WHERE id=$1 RETURNING status, slug`, [id]);
+    // first time live + email ticked: queue the email (once). Already-live or backdated articles are never queued.
+    row = await one(`UPDATE posts SET email_queued_at=CASE WHEN posted_at IS NULL AND send_email AND email_sent_at IS NULL THEN now() ELSE email_queued_at END,
+      status='published', posted_at=COALESCE(posted_at, now()), published_at=${EFFECTIVE_DATE.replace(/posted_at/g, 'COALESCE(posted_at, now())')}, scheduled_at=NULL, updated_at=now() WHERE id=$1 RETURNING status, slug`, [id]);
     await q(`INSERT INTO revisions (post_id, title, subtitle, content_json, content_html, reason) SELECT id, title, subtitle, content_json, content_html, 'published' FROM posts WHERE id=$1`, [id]);
     invalidateFree();
     after(() => runJobs().catch(e => console.error('[publish] jobs', e))); // sends email/push after responding

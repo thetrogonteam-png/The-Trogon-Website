@@ -66,7 +66,7 @@ export async function sendPostEmail(postId: number, opts: { testTo?: string } = 
         headers: { 'List-Unsubscribe': `<${SITE.url}/api/unsubscribe?t=${r.unsubscribe_token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
       };
     });
-    const r = await sendBatch(batch); sent += r.ok; failed += r.failed;
+    const r = await sendBatch(batch, log ? `article-${p.id}-send-${log.id}-batch-${i}` : undefined); sent += r.ok; failed += r.failed;
     if (log) await q(`UPDATE email_sends SET sent=$2, failed=$3 WHERE id=$1`, [log.id, sent, failed]);
   }
   if (log) await q(`UPDATE email_sends SET finished_at=now() WHERE id=$1`, [log.id]);
@@ -85,7 +85,9 @@ export async function runJobs() {
   running = true;
   try {
     const promoted = await promoteDue(true);
+    // only articles whose email was queued when they first went live; edits never queue one
     const emailDue = await q<{ id: number }>(`UPDATE posts SET email_sent_at=now() WHERE status='published' AND send_email AND email_sent_at IS NULL
+      AND email_queued_at IS NOT NULL AND email_queued_at > now() - interval '2 days'
       AND source='editor' AND published_at > now() - interval '2 days'
       AND (display_date IS NULL OR display_date >= (now() AT TIME ZONE 'America/New_York')::date) RETURNING id`);
     for (const p of emailDue) await sendPostEmail(p.id).catch(e => console.error('[jobs] email failed', p.id, e));

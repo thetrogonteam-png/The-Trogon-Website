@@ -8,7 +8,8 @@ const FROM = () => process.env.EMAIL_FROM || 'The Trogon <newsletter@thetrogon.c
 export const emailConfigured = () => !!process.env.RESEND_API_KEY;
 
 /** Sends up to 100 emails per call via Resend's batch API. Falls back to logging when not configured. */
-export async function sendBatch(mails: Mail[]): Promise<{ ok: number; failed: number; error?: string }> {
+/** idemKey: if a retry repeats a batch Resend already accepted, Resend drops the repeat instead of sending twice. */
+export async function sendBatch(mails: Mail[], idemKey?: string): Promise<{ ok: number; failed: number; error?: string }> {
   if (!mails.length) return { ok: 0, failed: 0 };
   if (!emailConfigured()) {
     for (const m of mails) console.log(`[email:dev] to=${m.to} subject="${m.subject}"\n${m.text || ''}`);
@@ -23,7 +24,7 @@ export async function sendBatch(mails: Mail[]): Promise<{ ok: number; failed: nu
   let error = '';
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await fetch('https://api.resend.com/emails/batch', {
-      method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json', ...(idemKey ? { 'Idempotency-Key': idemKey } : {}) },
       body: JSON.stringify(body),
     }).catch(e => ({ ok: false, status: 0, text: async () => String(e) }) as any);
     if (r.ok) return { ok: mails.length, failed: 0 };

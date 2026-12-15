@@ -28,7 +28,8 @@ let lastPromote = 0;
 export async function promoteDue(force = false) {
   if (!force && Date.now() - lastPromote < 20_000) return [];
   lastPromote = Date.now();
-  const rows = await q<{ id: number }>(`UPDATE posts SET status='published', posted_at=scheduled_at, published_at=CASE WHEN display_date IS NOT NULL THEN (display_date + time '12:00') AT TIME ZONE 'America/New_York' ELSE scheduled_at END, updated_at=now()
+  const rows = await q<{ id: number }>(`UPDATE posts SET email_queued_at=CASE WHEN send_email AND email_sent_at IS NULL THEN now() ELSE email_queued_at END,
+    status='published', posted_at=scheduled_at, published_at=CASE WHEN display_date IS NOT NULL THEN (display_date + time '12:00') AT TIME ZONE 'America/New_York' ELSE scheduled_at END, updated_at=now()
     WHERE status='scheduled' AND scheduled_at <= now() RETURNING id`);
   if (rows.length) {
     invalidateFree();
