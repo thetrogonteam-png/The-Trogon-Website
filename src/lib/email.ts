@@ -4,7 +4,7 @@ import { esc } from './util';
 import { standingHtml, fillName } from './standing';
 
 export type Mail = { to: string; subject: string; html: string; text?: string; headers?: Record<string, string> };
-const FROM = () => process.env.EMAIL_FROM || 'The Trogon <news@thetrogon.com>';
+const FROM = () => process.env.EMAIL_FROM || 'The Trogon <newsletter@thetrogon.com>';
 export const emailConfigured = () => !!process.env.RESEND_API_KEY;
 
 /** Sends up to 100 emails per call via Resend's batch API. Falls back to logging when not configured. */

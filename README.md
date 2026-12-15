@@ -66,7 +66,7 @@ Publishing with **Publish now** emails and notifies immediately; the timer is on
 ## 3. Email (newsletters, welcome and password-reset emails)
 
 1. Create a free account at **resend.com** and add the domain `thetrogon.com`. Add the DNS records it gives you (this stops your newsletter landing in spam).
-2. Create an API key → set `RESEND_API_KEY` in Vercel. Set `EMAIL_FROM="The Trogon <news@thetrogon.com>"`. Redeploy.
+2. Create an API key → set `RESEND_API_KEY` in Vercel. Set `EMAIL_FROM="The Trogon <newsletter@thetrogon.com>"`. Redeploy.
 3. In the dashboard, open any post → Continue → **Send me a test email**.
 
 Until this is set up, emails are only printed in the server log; nothing is sent.
