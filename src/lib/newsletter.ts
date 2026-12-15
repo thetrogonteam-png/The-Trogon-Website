@@ -18,7 +18,8 @@ export function articleEmailHtml(p: { title: string; subtitle: string; slug: str
     .replace(/<div class="embed">[\s\S]*?<\/div>(<\/div>)?/g, () => `<p><a href="${url}" style="color:#0e6462">View the embedded media on thetrogon.com →</a></p>`)
     .replace(/<blockquote class="twitter-tweet"[\s\S]*?<\/blockquote>/g, '')
     .replace(/ (srcset|sizes|loading|decoding)="[^"]*"/g, '')
-    .replace(/<img /g, '<img style="max-width:100%;height:auto;display:block;margin:0 auto;border:2px solid #0e6462;box-sizing:border-box" width="536" ')
+    .replace(/ (width|height)="\d+"/g, '')
+    .replace(/<img /g, '<img style="width:100%;max-width:536px;height:auto;display:block;margin:0 auto;border:2px solid #0e6462;box-sizing:border-box" width="536" ')
     .replace(/<figure[^>]*>/g, '<figure style="margin:24px 0">')
     .replace(/<figcaption>/g, '<figcaption style="font:italic bold 14px/1.4 Merriweather,Georgia,serif;color:#111;text-align:center;margin-top:6px">')
     .replace(/<h2>/g, '<h2 style="font-size:23px;line-height:1.25;margin:28px 0 10px">')
@@ -37,7 +38,7 @@ export function articleEmailHtml(p: { title: string; subtitle: string; slug: str
   const box = (lines: string[]) => lines.length ? `<div style="background:#e9f2f1;border-left:3px solid #0e6462;padding:12px 16px 2px;margin:0 0 20px;font-style:italic">${lines.map(l => `<p style="margin:0 0 10px">${l.replace(/<a /g, '<a style="color:#0e6462;font-weight:bold" ')}</p>`).join('')}</div>` : '';
   return abs(`${box(notes.intro)}${date ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border-bottom:2px solid #0e6462"><tr><td style="font:bold 14px Georgia,serif;color:#111;padding:0 0 8px 6px">${date}</td><td align="right" style="font:bold 14px Georgia,serif;color:#111;padding:0 6px 8px 0">${p.issue_number ? `Issue #${p.issue_number}` : ''}</td></tr></table>` : ''}
 <p style="font:600 13px Arial,sans-serif;color:#0e6462;margin:0 0 8px">${esc(sectionName(p.section))}</p>
-<h1 style="font:bold 32px/1.18 Merriweather,Georgia,serif;margin:0 0 10px"><a href="${url}" style="color:#000;text-decoration:none">${esc(p.title)}</a></h1>
+<h1 class="tg-h1" style="font:bold 32px/1.18 Merriweather,Georgia,serif;margin:0 0 10px"><a href="${url}" style="color:#000;text-decoration:none">${esc(p.title)}</a></h1>
 ${p.subtitle ? `<p style="font-size:20px;line-height:1.4;color:#555;margin:0 0 22px">${esc(p.subtitle)}</p>` : ''}<div style="border-top:2px solid #0e6462;margin:16px 0 22px"></div>${body}<div style="margin-top:26px"></div>${box(notes.outro)}
 <p style="margin:30px 0 0"><a href="${url}" style="display:inline-block;background:#0e6462;color:#fff;text-decoration:none;font:600 15px Arial,sans-serif;padding:12px 22px">Read on thetrogon.com</a></p>`);
 }

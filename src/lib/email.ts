@@ -12,6 +12,8 @@ export async function sendBatch(mails: Mail[]): Promise<{ ok: number; failed: nu
   if (!mails.length) return { ok: 0, failed: 0 };
   if (!emailConfigured()) {
     for (const m of mails) console.log(`[email:dev] to=${m.to} subject="${m.subject}"\n${m.text || ''}`);
+    // local testing: EMAIL_DUMP_DIR saves each email's HTML so it can be checked in a browser
+    if (process.env.EMAIL_DUMP_DIR) { const fs = await import('node:fs/promises'); for (const m of mails) await fs.writeFile(`${process.env.EMAIL_DUMP_DIR}/${Date.now()}-${m.to}.html`, m.html || ''); }
     return { ok: mails.length, failed: 0 };
   }
   const body = mails.map(m => ({
@@ -35,14 +37,27 @@ export const sendOne = (m: Mail) => sendBatch([m]);
 
 /** Shared email frame: logo, content, footer. */
 export function emailLayout(inner: string, footer = '') {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light">
+<style>
+/* phones: the same layout every time, sized for the screen (Gmail, Apple Mail and others read this) */
+@media only screen and (max-width: 620px) {
+  .tg-pad { padding-left: 18px !important; padding-right: 18px !important; }
+  .tg-body { font-size: 16px !important; }
+  .tg-body h1, .tg-h1 { font-size: 26px !important; line-height: 1.22 !important; }
+  .tg-body h2 { font-size: 20px !important; }
+  .tg-logo { width: 180px !important; }
+}
+</style></head>
 <body style="margin:0;background:#f4f5f5;padding:24px 0;font-family:'Roboto Slab',Georgia,'Times New Roman',serif;color:#1d1d1d">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff">
-<tr><td style="padding:28px 32px 18px;text-align:center;border-bottom:2px solid #0e6462"><a href="${SITE.url}"><img src="${SITE.url}/brand/logo.png" width="220" alt="The Trogon" style="display:inline-block;width:220px;height:auto;border:0"></a></td></tr>
-<tr><td style="padding:28px 32px 8px;font-size:18px;line-height:1.6">${inner}</td></tr>
-<tr><td style="padding:20px 32px 28px;border-top:1px solid #ddd;font:12px/1.5 Arial,sans-serif;color:#666">${footer}</td></tr>
-</table></td></tr></table></body></html>`;
+<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff">
+<tr><td class="tg-pad" style="padding:28px 32px 18px;text-align:center;border-bottom:2px solid #0e6462"><a href="${SITE.url}"><img class="tg-logo" src="${SITE.url}/brand/logo.png" width="220" alt="The Trogon" style="display:inline-block;width:220px;max-width:100%;height:auto;border:0"></a></td></tr>
+<tr><td class="tg-pad tg-body" style="padding:28px 32px 8px;font-size:18px;line-height:1.6;word-wrap:break-word;overflow-wrap:break-word">${inner}</td></tr>
+<tr><td class="tg-pad" style="padding:20px 32px 28px;border-top:1px solid #ddd;font:12px/1.5 Arial,sans-serif;color:#666">${footer}</td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table></body></html>`;
 }
 
 /** The welcome email for someone who makes an account (never for people added or imported in the dashboard).
