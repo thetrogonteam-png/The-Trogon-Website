@@ -24,15 +24,15 @@ const PAL = {
 } as const;
 
 /* ---------- helpers ---------- */
-function rng(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-function mix(a: string, b: string, t: number) {
+export function rng(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+export function mix(a: string, b: string, t: number) {
   const p = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
 }
 const col = (s: Sea, k: keyof typeof PAL.med, n: number) => mix(PAL[s][k][0], PAL[s][k][1], n);
-function shadow(ctx: CanvasRenderingContext2D, blur = 8, dx = 2, dy = 4, color = 'rgba(20,25,40,.38)') { ctx.shadowColor = color; ctx.shadowBlur = blur; ctx.shadowOffsetX = dx; ctx.shadowOffsetY = dy; }
-function noShadow(ctx: CanvasRenderingContext2D) { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; }
-function makeCanvas(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+export function shadow(ctx: CanvasRenderingContext2D, blur = 8, dx = 2, dy = 4, color = 'rgba(20,25,40,.38)') { ctx.shadowColor = color; ctx.shadowBlur = blur; ctx.shadowOffsetX = dx; ctx.shadowOffsetY = dy; }
+export function noShadow(ctx: CanvasRenderingContext2D) { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; }
+export function makeCanvas(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 const key = (x: number, y: number) => y * COLS + x;
 const cx = (x: number) => x * CELL + CELL / 2, cy = (y: number) => BY + y * CELL + CELL / 2;
 const wrap = (v: number, n: number) => ((v % n) + n) % n;
@@ -96,14 +96,14 @@ function drawTug(ctx: CanvasRenderingContext2D, x: number, y: number, ang: numbe
   const k = (t * 0.02) % 1; ctx.globalAlpha = (1 - k) * 0.5; ctx.fillStyle = n > 0.5 ? '#6a6a80' : '#e8e4dc';
   ctx.beginPath(); ctx.arc(x - Math.cos(ang) * (9 + k * 10), y - Math.sin(ang) * (9 + k * 10) - k * 4, 2.5 + k * 3, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
 }
-function drawBarge(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, n: number, i: number) {
+export function drawBarge(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, n: number, i: number) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang); shadow(ctx, 4, 1.5, 3);
   ctx.fillStyle = mix(i % 2 ? '#7a4a32' : '#6a3e2c', '#2e2230', n * 0.8); ctx.beginPath(); ctx.roundRect(-10.5, -8.5, 21, 17, 3); ctx.fill(); noShadow(ctx);
   ctx.fillStyle = mix('#3a3a40', '#16161c', n); for (const dx of [-5, 4.5]) { ctx.beginPath(); ctx.ellipse(dx, 0, 4.2, 6, 0, 0, Math.PI * 2); ctx.fill(); } // oil tanks
   ctx.fillStyle = mix('#8a8a92', '#3a3a46', n); for (const dx of [-5, 4.5]) { ctx.beginPath(); ctx.ellipse(dx - 1, -1.5, 1.4, 2, 0, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
 }
-function drawBarrel(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, gold: boolean, n: number, fade = 1) {
+export function drawBarrel(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, gold: boolean, n: number, fade = 1) {
   const bob = Math.sin(t * 0.08 + x) * 1.5;
   ctx.save(); ctx.globalAlpha = fade; ctx.translate(x, y + bob);
   ctx.strokeStyle = n > 0.5 ? 'rgba(160,190,230,.35)' : 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2; const rip = (t * 0.03) % 1; // ripple
@@ -115,7 +115,7 @@ function drawBarrel(ctx: CanvasRenderingContext2D, x: number, y: number, t: numb
   ctx.fillStyle = gold ? '#a7801c' : mix('#e8e4dc', '#9a96b0', n); ctx.beginPath(); ctx.moveTo(0, -2); ctx.quadraticCurveTo(2.2, 0.6, 0, 1.8); ctx.quadraticCurveTo(-2.2, 0.6, 0, -2); ctx.fill(); // oil drop
   ctx.restore();
 }
-function drawMine(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, n: number, scale: number) {
+export function drawMine(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, n: number, scale: number) {
   ctx.save(); ctx.translate(x, y + Math.sin(t * 0.07 + x) * 1.2); ctx.scale(scale, scale); shadow(ctx, 4, 1.5, 2.5);
   ctx.fillStyle = mix('#2b2f2c', '#121514', n); ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); noShadow(ctx);
   ctx.strokeStyle = mix('#2b2f2c', '#121514', n); ctx.lineWidth = 2; ctx.lineCap = 'round';
@@ -123,20 +123,20 @@ function drawMine(ctx: CanvasRenderingContext2D, x: number, y: number, t: number
   ctx.fillStyle = (Math.floor(t / 20) % 2) ? '#ff4d3a' : '#7a2a22'; ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
-function drawPatrol(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, n: number) {
+export function drawPatrol(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, n: number) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
   ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(-40, -12); ctx.lineTo(-40, 12); ctx.lineTo(-12, 6); ctx.fill(); // wake
   shadow(ctx, 4, 1.5, 2.5); ctx.fillStyle = mix('#5d6b5a', '#263026', n); ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(8, -6); ctx.lineTo(15, 0); ctx.lineTo(8, 6); ctx.lineTo(-12, 6); ctx.closePath(); ctx.fill(); noShadow(ctx);
   ctx.fillStyle = mix('#3a4438', '#161c16', n); ctx.fillRect(-4, -3.5, 7, 7); ctx.fillStyle = '#1a1a1a'; ctx.fillRect(4, -1, 9, 2); // cabin + gun
   ctx.restore();
 }
-function drawDrone(ctx: CanvasRenderingContext2D, x: number, y: number, n: number) {
+export function drawDrone(ctx: CanvasRenderingContext2D, x: number, y: number, n: number) {
   ctx.save(); ctx.translate(x, y); shadow(ctx, 6, 3, 6, 'rgba(0,0,0,.35)'); ctx.fillStyle = mix('#cfcfc8', '#6a6a78', n);
   ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(-15, -6); ctx.lineTo(-3, -3); ctx.lineTo(0, -12); ctx.lineTo(3, -3); ctx.lineTo(15, -6); ctx.closePath(); ctx.fill();
   ctx.restore();
 }
-type Burst = { x: number; y: number; t: number; max: number; size: number };
-function drawBurst(ctx: CanvasRenderingContext2D, b: Burst) {
+export type Burst = { x: number; y: number; t: number; max: number; size: number };
+export function drawBurst(ctx: CanvasRenderingContext2D, b: Burst) {
   if (b.t < 0) return;
   const k = b.t / b.max, R = (12 + 30 * b.size) * Math.min(1, k * 4) * (1 - k * 0.25);
   ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 1.6); shadow(ctx, 8, 2, 4, 'rgba(90,20,0,.35)');
@@ -154,7 +154,7 @@ function makeGrain() {
 }
 
 /* ---------- sound ---------- */
-function makeSound() {
+export function makeSound() {
   let ac: AudioContext | null = null;
   const ctx = () => (ac ??= new (window.AudioContext || (window as any).webkitAudioContext)());
   const tone = (f: number, d: number, type: OscillatorType = 'sine', vol = 0.1, slide = 0) => {
