@@ -233,10 +233,11 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
     }
     return null;
   };
-  const finish = useCallback((why: string) => {
+  // at: where the crash happened. Left out, it's the tug's bow (ran into something); null when the blast is already drawn (drone strike)
+  const finish = useCallback((why: string, at?: { x: number; y: number } | null) => {
     const s = g.current; if (s.mode !== 'play') return;
-    s.mode = 'over'; s.overAt = performance.now(); s.why = why; setMode('over'); play('boom');
-    const h = s.snake[0]; if (h) s.bursts.push({ x: cx(h.x), y: cy(h.y), t: 0, max: 40, size: 1.2 });
+    s.mode = 'over'; s.overAt = performance.now(); s.why = why; setMode('over'); if (at !== null) play('boom');
+    const h = at === undefined ? s.snake[0] : at; if (h) s.bursts.push({ x: cx(h.x), y: cy(h.y), t: 0, max: 40, size: 1.2 });
     s.shake = reduced.current ? 0 : 12;
     setResult({ score: s.score, length: s.snake.length - 1, why });
     const prev = bestRef.current[s.sea] ?? 0;
@@ -286,7 +287,7 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
     }
     if (s.gold && s.gold.x === nx && s.gold.y === ny) { s.score += 5; s.grow += 1; s.gold = null; play('gold'); }
     // fast boats ram anything they touch
-    for (const b of s.boats) if (b.warn <= 0 && s.snake.some(p => p.x === b.x && p.y === b.y)) return finish('Struck by a fast boat.');
+    for (const b of s.boats) if (b.warn <= 0 && s.snake.some(p => p.x === b.x && p.y === b.y)) return finish('Struck by a fast boat.', { x: b.x, y: b.y });
   };
 
   /* ---------- main loop ---------- */
@@ -320,7 +321,7 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
             if (!st.hit && st.t >= st.warn) {
               st.hit = true; s.bursts.push({ x: cx(st.x) + CELL / 2, y: cy(st.y) + CELL / 2, t: 0, max: 34, size: 1.1 }); play('boom'); s.shake = reduced.current ? 0 : 6;
               const inBlast = (p: { x: number; y: number }) => (p.x === st.x || p.x === wrap(st.x + 1, COLS)) && (p.y === st.y || p.y === wrap(st.y + 1, ROWS));
-              if (s.snake.some(inBlast)) finish('Hit by a drone strike.');
+              if (s.snake.some(inBlast)) finish('Hit by a drone strike.', null); // the strike's own blast is the explosion
               if (s.barrel && inBlast(s.barrel)) s.barrel = freeCell(3);
             }
           }
@@ -343,7 +344,7 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
             if (b.warn > 0) { b.warn -= ms; continue; }
             (b as any).acc = ((b as any).acc || 0) + ms;
             while ((b as any).acc >= 70) { (b as any).acc -= 70; b.px = b.x; b.py = b.y; b.x += DX[b.d]; b.y += DY[b.d];
-              if (s.snake.some(p => p.x === b.x && p.y === b.y)) { finish('Struck by a fast boat.'); break; } }
+              if (s.snake.some(p => p.x === b.x && p.y === b.y)) { finish('Struck by a fast boat.', { x: b.x, y: b.y }); break; } }
           }
           s.boats = s.boats.filter(b => b.x > -3 && b.x < COLS + 3 && b.y > -3 && b.y < ROWS + 3);
         }
