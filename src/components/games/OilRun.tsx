@@ -371,9 +371,6 @@ export function OilRun({ initialBest, shareUrl }: { initialBest: Best; shareUrl:
         ctx.save(); shadow(ctx, 2, 0.5, 1, n > 0.5 ? 'rgba(0,0,10,.4)' : 'rgba(10,60,90,.25)'); ctx.fillStyle = n > 0.5 ? 'rgba(150,180,230,.35)' : 'rgba(255,255,255,.9)';
         ctx.beginPath(); ctx.moveTo(wx - ww, yy); ctx.quadraticCurveTo(wx - ww / 2, yy - 4, wx, yy - 1); ctx.quadraticCurveTo(wx + ww / 2, yy - 4, wx + ww, yy); ctx.quadraticCurveTo(wx, yy - 1.5, wx - ww, yy); ctx.fill(); ctx.restore();
       }
-      if (n > 0.05) { // moon reflection
-        ctx.globalAlpha = n * 0.5; const mg = ctx.createRadialGradient(380, 220, 0, 380, 220, 120); mg.addColorStop(0, 'rgba(230,235,255,.5)'); mg.addColorStop(1, 'rgba(230,235,255,0)'); ctx.fillStyle = mg; ctx.fillRect(260, 100, 240, 240); ctx.globalAlpha = 1;
-      }
       // islands (drawn once per game and per day/night)
       const nk = n > 0.5 ? 'n' : 'd', ik = `${s.landSeed}-${sv}-${nk}`;
       islandArt.current[ik] ??= islandLayer(sv, s.land, n > 0.5 ? 1 : 0);
